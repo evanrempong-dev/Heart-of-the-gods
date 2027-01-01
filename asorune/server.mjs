@@ -1,4 +1,4 @@
-// Asorune M4 server — zero dependency Node.
+// Asorune M5 server — zero dependency Node.
 // Static client + SSE presence/chat/world + POST actions. Server owns money,
 // needs, inventory, guilds, quests, orders, jobs escrow, monsters, shops,
 // houses, blessings; movement is client-reported but speed-clamped.
@@ -16,7 +16,7 @@ const WDATA = path.join(DATADIR, 'world.json');
 const PORT = process.env.PORT || 8787;
 
 export const ROLES = ['Petani','Peternak','Pandai Besi','Penambang','Tukang Kayu','Pedagang','Nelayan','Pemburu','Koki','Tabib','Penjahit','Prajurit','Pelaut','Pengrajin','Pendeta','Penjelajah'];
-export const WORLD = { w: 2880, h: 2880 }; // utara Desa Awal+desa pemain, laut, selatan Pulau Laras (M4)
+export const WORLD = { w: 2880, h: 4320 }; // Desa Awal, laut, Pulau Laras, laut dalam, Wilayah Jauh (M5)
 const COST = { makan: 15, tidur: 20, mandi: 5, obat: 25, tabib: 40, pakaian: 60, bibit: 6, rumah: 180, sewaToko: 80 };
 // Elemen awal M2 (GDD: Api/Air/Tanah/Angin/Alam/Cahaya) + Tanda Skill per role.
 export const SKILLS = {
@@ -54,9 +54,39 @@ export const ELEMEN = [
   heal: (nama === 'Kehidupan' || nama === 'Cahaya') ? 24 : 0 }));
 export const elemenSkill = nama => { const e = ELEMEN.find(e => e.nama === nama);
   return e && { nama: e.skill, elemen: e.nama, ikon: e.ikon, cd: e.cd, mana: e.mana, dmg: e.dmg, heal: e.heal }; };
-export const regionOf = p => p.y >= 1580 ? 'pulau' : 'awal';
+export const regionOf = p => p.y >= 3300 ? 'jauh' : p.y >= 1580 ? 'pulau' : 'awal';
+// M5: zona wilayah jauh (gurun/tundra/vulkanik/laut dalam/altar agung)
+export function zonaJauh(p) {
+  if (regionOf(p) !== 'jauh') return null;
+  if (Math.hypot(p.x - 1440, p.y - 3480) < 260) return 'altarAgung';
+  if (p.y > 4150 && p.x < 1100) return 'lautDalam';
+  if (Math.hypot(p.x - 1500, p.y - 4050) < 430) return 'vulkanik';
+  if (p.x > 1950 && p.y < 3900) return 'tundra';
+  if (p.x < 950) return 'gurun';
+  return 'dataranJauh';
+}
+export const SUMBER = { garam: { nama: 'Garam Gurun', harga: 25, zona: 'gurun' },
+  kristalEs: { nama: 'Kristal Es Tundra', harga: 60, zona: 'tundra' },
+  obsidian: { nama: 'Obsidian Vulkanik', harga: 60, zona: 'vulkanik' },
+  ikanDalam: { nama: 'Ikan Laut Dalam', harga: 50, zona: 'lautDalam' } };
+// M5: 12 ending personal (GDD §19) — tercatat, dunia tetap berjalan sesudahnya.
+export const ENDINGS = [
+  { id: 'greatest', ikon: '👑', nama: 'Greatest of Them All', syarat: 'Memimpin Negara + blessed 3+' },
+  { id: 'blessedAgung', ikon: '🌌', nama: 'Blessed Agung', syarat: 'Blessed 5 dari Altar Agung Langit + punya rumah/desa' },
+  { id: 'penjagaAltar', ikon: '🕯️', nama: 'Penjaga Altar Dunia', syarat: 'Persembahan di Altar Desa Awal, Altar Ombak, dan Altar Agung' },
+  { id: 'peaceTreaty', ikon: '🕊️', nama: 'Peace Treaty', syarat: 'Desamu aliansi/damai dengan Desa Awal dan Pulau Laras' },
+  { id: 'rumahTenang', ikon: '🏡', nama: 'Rumah yang Tenang', syarat: 'Punya rumah lalu memilih hidup tenang merawat warga' },
+  { id: 'sacrifice', ikon: '🛡️', nama: 'Sacrifice', syarat: 'Berkorban melindungi party dari monster/boss' },
+  { id: 'ditinggalBlessed', ikon: '🌑', nama: 'Ditinggal Blessed', syarat: 'Blessed padam karena menekan warga (pajak 20%)' },
+  { id: 'drowned', ikon: '🌊', nama: 'Drowned', syarat: 'Tenggelam memaksa berlayar jauh tanpa kapal saat badai' },
+  { id: 'lostAtSea', ikon: '🏝️', nama: 'Lost at Sea', syarat: 'Kapal hancur, hidup sebagai pertapa pulau jauh' },
+  { id: 'corrupted', ikon: '☠️', nama: 'Corrupted Heart', syarat: 'Mengambil elemen terlarang saat blessed tinggi' },
+  { id: 'timeLoop', ikon: '⏳', nama: 'Time Loop', syarat: 'Gagal ujian Altar Waktu, bangun di penginapan awal' },
+  { id: 'masterOfAll', ikon: '🏆', nama: 'Master of All', syarat: 'Kuasai 20 elemen + Tanda Skill Lv5' },
+];
 // Kabar harga antar-kota (M4): pulau nelayan ikan murah, panen & bahan mahal.
 export function hargaKota(region) { const m = musimKini();
+  if (region === 'jauh') return { ikan: Math.round(m.hargaIkan * 1.8), panen: Math.round(m.hargaPanen * 2), bahan: 40 };
   return region === 'pulau'
     ? { ikan: Math.max(3, Math.round(m.hargaIkan * 0.8)), panen: Math.round(m.hargaPanen * 1.6), bahan: 28 }
     : { ikan: m.hargaIkan, panen: m.hargaPanen, bahan: 20 }; }
@@ -117,7 +147,7 @@ function seedWorld() {
     monsters: [],
     shops: [...[0, 1, 2].map(i => ({ id: 'toko' + i, x: 620 + i * 260, y: 780, region: 'awal', owner: null, ownerName: null, until: 0, rak: 0, harga: 12,
       interior: [{ jenis: 'Rak', x: 0, y: 0 }, { jenis: 'Etalase', x: 2, y: 0 }, { jenis: 'Kasir', x: 4, y: 2 }, { jenis: 'Bangku', x: 1, y: 2 }] })),
-      ...[0, 1].map(i => ({ id: 'tokoPulau' + i, x: 620 + i * 360, y: 2140, region: 'pulau', owner: null, ownerName: null, until: 0, rak: 0, harga: 16,
+      ...[0, 1].map(i => ({ id: 'tokoPulau' + i, x: 1080 + i * 360, y: 2140, region: 'pulau', owner: null, ownerName: null, until: 0, rak: 0, harga: 16,
       interior: [{ jenis: 'Rak', x: 0, y: 0 }, { jenis: 'Etalase', x: 2, y: 0 }, { jenis: 'Kasir', x: 4, y: 2 }, { jenis: 'Bangku', x: 1, y: 2 }] }))],
     questDunia: { judul: 'Bersihkan jalan antar-wilayah', target: 12, progres: 0, siklus: 1 },
     bibitListings: [], parties: {}, dungeon: null,
@@ -136,6 +166,13 @@ function spawnMonsters() {
       x: rawa ? 220 + Math.random() * 420 : 2050 + Math.random() * 550, y: rawa ? 2580 + Math.random() * 180 : 2220 + Math.random() * 160,
       hp: 48, maxhp: 48, tx: 0, ty: 0, t: 0 });
   }
+  while (liar('jauh') < 4) { // M5: monster wilayah jauh, bahan 3x
+    const jenis = [['Kalajengking Gurun', 300, 3650], ['Serigala Tundra', 2350, 3550],
+      ['Roh Lava', 1500, 3980], ['Ular Laut Dalam', 500, 4200]][liar('jauh') % 4];
+    world.monsters.push({ id: 'm' + uid(), jenis: 'jauh', nama: jenis[0],
+      x: jenis[1] + Math.random() * 200 - 100, y: jenis[2] + Math.random() * 140 - 70,
+      hp: 72, maxhp: 72, tx: 0, ty: 0, t: 0 });
+  }
 }
 spawnMonsters();
 
@@ -149,6 +186,7 @@ function defaults(p) {
   p.cd ??= {}; p.desaId ??= null; p.asuransi ??= null;
   p.marks ??= []; p.skillAktif ??= null; p.perkakas ??= null; p.ramuan ??= {};
   p.bahanLangka ??= 0; p.kapal ??= false; p.partyId ??= null; p.undanganParty ??= null; p.kontribusiDunia ??= 0;
+  p.endings ??= []; p.altar ??= []; p.sumber ??= {}; for (const k of Object.keys(SUMBER)) p.sumber[k] ??= 0;
   return p;
 }
 Object.values(players).forEach(defaults);
@@ -170,6 +208,9 @@ function tickNeeds(p) {
     else if (p.bersih < 15 && Math.random() < dtH * 0.5) p.sakit = 'Demam (badan kotor)';
     else if (p.lapar <= 0 && Math.random() < dtH * 0.4) p.sakit = 'Sakit perut (telat makan)';
   }
+  const zona = zonaJauh(p); // suhu ekstrem wilayah jauh terasa di badan
+  if (zona === 'gurun') p.haus = clamp(p.haus - dtH * 14, 0, 100);
+  if ((zona === 'tundra' || zona === 'vulkanik') && !p.pakaian) p.hp = clamp(p.hp - dtH * 4, 10, 100);
   if (p.sakit) p.hp = clamp(p.hp - dtH * 3, 10, 100);
   if (p.lapar <= 0 || p.haus <= 0) p.hp = clamp(p.hp - dtH * 6, 10, 100);
   else if (p.lapar > 40 && p.haus > 40 && p.ngantuk < 80 && !p.sakit) p.hp = clamp(p.hp + dtH * 8, 0, 100);
@@ -197,7 +238,7 @@ function full(p) {
     party: p.partyId && world.parties[p.partyId] ? world.parties[p.partyId].members.map(id => players[id]?.name).filter(Boolean) : null,
     undanganParty: p.undanganParty, questAktif: p.questAktif, orderAktif: p.orderAktif,
     pekerja: p.pekerja, tanaman: p.tanaman, killCount: p.killCount, rumah: !!world.houses[p.id],
-    desaId: p.desaId, asuransi: p.asuransi,
+    desaId: p.desaId, asuransi: p.asuransi, endings: p.endings, altar: p.altar, sumber: p.sumber, zona: zonaJauh(p),
     desa: (() => { const d = world.settlements.find(d => d.id === p.desaId); return d ? { id: d.id, nama: d.nama, tingkat: d.tingkat, kas: d.kas, warga: d.warga.length } : null; })() };
 }
 function worldPub() {
@@ -207,7 +248,10 @@ function worldPub() {
     jobs: world.jobs.filter(j => j.status !== 'selesai').slice(-20),
     monsters: world.monsters.map(mo => ({ ...mo, x: Math.round(mo.x), y: Math.round(mo.y) })),
     shops: world.shops, houses: world.houses,
-    elemen: ELEMEN, kabarHarga: { awal: hargaKota('awal'), pulau: hargaKota('pulau') },
+    elemen: ELEMEN, kabarHarga: { awal: hargaKota('awal'), pulau: hargaKota('pulau'), jauh: hargaKota('jauh') },
+    endingsDef: ENDINGS,
+    diplomasiTarget: [{ id: 'awal', nama: 'Desa Awal' }, { id: 'pulau', nama: 'Pulau Laras' },
+      ...world.settlements.map(d => ({ id: d.id, nama: d.nama + ' (' + d.tingkat + ')' }))],
     questDunia: world.questDunia, bibitListings: world.bibitListings,
     dungeon: world.dungeon ? { wave: world.dungeon.wave, members: world.dungeon.members.map(id => players[id]?.name).filter(Boolean) } : null };
 }
@@ -246,40 +290,75 @@ const PROYEK = {
   pos:    { nama: 'Pos penjaga',        biaya: 40, ikon: '🛡️' },
   pasar:  { nama: 'Pasar tetap',        biaya: 50, ikon: '🧺' },
   gudang: { nama: 'Cabang Merchant Guild + gudang', biaya: 60, ikon: '🏬' },
-  sekolah:{ nama: 'Sekolah dasar',      biaya: 120, ikon: '🏫', kecamatan: true },
-  tabib:  { nama: 'Tabib tetap',        biaya: 150, ikon: '🌿', kecamatan: true },
-  gudangBesar:{ nama: 'Gudang besar',   biaya: 200, ikon: '🏭', kecamatan: true },
+  sekolah:{ nama: 'Sekolah dasar',      biaya: 120, ikon: '🏫', minTier: 1 },
+  tabib:  { nama: 'Tabib tetap',        biaya: 150, ikon: '🌿', minTier: 1 },
+  gudangBesar:{ nama: 'Gudang besar',   biaya: 200, ikon: '🏭', minTier: 1 },
+  // M5 proyek tingkat lanjut (GDD §13)
+  rumahSakit:{ nama: 'Rumah sakit', biaya: 250, ikon: '🏥', minTier: 2 },
+  pasarBesar:{ nama: 'Pasar besar', biaya: 250, ikon: '🏬', minTier: 2 },
+  galangan:{ nama: 'Galangan kapal', biaya: 200, ikon: '🚢', minTier: 2 },
+  perpustakaan:{ nama: 'Perpustakaan', biaya: 200, ikon: '📚', minTier: 2 },
+  tembok:{ nama: 'Tembok kota', biaya: 300, ikon: '🧱', minTier: 3 },
+  bank:{ nama: 'Bank kota', biaya: 350, ikon: '🏦', minTier: 3 },
+  arena:{ nama: 'Arena resmi', biaya: 300, ikon: '🏟️', minTier: 3 },
+  universitas:{ nama: 'Universitas skill & elemen', biaya: 400, ikon: '🎓', minTier: 3 },
+  istanaProvinsi:{ nama: 'Istana provinsi', biaya: 600, ikon: '🏯', minTier: 4 },
+  jalanAntarKota:{ nama: 'Jalan antar-kota', biaya: 450, ikon: '🛣️', minTier: 4 },
+  armada:{ nama: 'Armada provinsi', biaya: 500, ikon: '⚓', minTier: 4 },
+  altarWilayah:{ nama: 'Altar dewa wilayah', biaya: 450, ikon: '⛩️', minTier: 4 },
+  istanaNegara:{ nama: 'Istana negara', biaya: 900, ikon: '👑', minTier: 5 },
+  segelNegara:{ nama: 'Segel & mata uang negara', biaya: 600, ikon: '🪙', minTier: 5 },
+  armadaNegara:{ nama: 'Armada negara', biaya: 700, ikon: '🛳️', minTier: 5 },
 };
+export const TINGKAT = ['Desa', 'Kecamatan', 'Kabupaten', 'Kota', 'Provinsi', 'Negara'];
+const tierIdx = d => Math.max(0, TINGKAT.indexOf(d.tingkat));
 const NAMA_WARGA = ['Sari','Bram','Nia','Raka','Wiryo','Tini','Agus','Laras','Dodi','Maya','Rudi','Sinta','Bimo','Ratri','Joko','Dewi','Fajar','Intan','Galih','Putri','Eko','Wulan','Hadi','Rina'];
 const ROLE_WARGA = ['Petani','Pedagang','Tukang Kayu','Koki','Penjahit','Pengrajin','Peternak','Nelayan'];
 const desaSaya = p => world.settlements.find(d => d.id === p.desaId);
 const proyekCount = d => Object.values(d.proyek).filter(Boolean).length;
-function layanan(d) { return proyekCount(d) * 2 + (d.proyek.pasar ? 2 : 0) + (d.proyek.pos ? 2 : 0) + (d.tingkat === 'Kecamatan' ? 3 : 0); }
-function keamanan(d) { return (d.proyek.pos ? 3 : 0) + (d.proyek.lampu ? 1 : 0) + d.warga.filter(w => w.kerja === 'penjaga' || w.kerja === 'karyawan-penjaga').length * 2 + (d.tingkat === 'Kecamatan' ? 3 : 0); }
-function syaratKecamatan(d) {
-  const kurang = [];
-  if (d.warga.length < 6) kurang.push(`warga ${d.warga.length}/6`);
-  if (proyekCount(d) < 4) kurang.push(`proyek umum ${proyekCount(d)}/4`);
-  if (!d.proyek.pasar) kurang.push('pasar tetap');
-  if (!d.proyek.pos) kurang.push('pos penjaga');
-  if (d.kas < 30) kurang.push(`kas desa ${d.kas}/30`);
-  return kurang;
+function layanan(d) { return proyekCount(d) * 2 + (d.proyek.pasar ? 2 : 0) + (d.proyek.pos ? 2 : 0) + tierIdx(d) * 3; }
+function keamanan(d) { return (d.proyek.pos ? 3 : 0) + (d.proyek.lampu ? 1 : 0) + (d.proyek.tembok ? 4 : 0) + d.warga.filter(w => w.kerja === 'penjaga' || w.kerja === 'karyawan-penjaga').length * 2 + tierIdx(d) * 3 + Object.values(d.diplomasi || {}).filter(v => v === 'aliansi').length * 3; }
+// M5: syarat naik bertahap Desa→Negara (penduduk+proyek+ekonomi+layanan+diplomasi,
+// bukan cuma uang — GDD §13). Angka slice, dibalance sesudah Bos main.
+export const SYARAT_TINGKAT = {
+  Kecamatan: { warga: 6, proyek: 4, kas: 30, wajib: ['pasar', 'pos'] },
+  Kabupaten: { warga: 10, proyek: 7, kas: 200, wajib: ['sekolah', 'gudangBesar'] },
+  Kota: { warga: 14, proyek: 10, kas: 400, wajib: ['pasarBesar', 'rumahSakit'] },
+  Provinsi: { warga: 18, proyek: 13, kas: 700, wajib: ['bank', 'tembok'], diplomasi: 1 },
+  Negara: { warga: 22, proyek: 16, kas: 1000, wajib: ['istanaProvinsi', 'jalanAntarKota'], damaiDuaWilayah: true },
+};
+function syaratNaik(d) {
+  const next = TINGKAT[tierIdx(d) + 1];
+  if (!next) return { next: null, kurang: ['sudah Negara, tingkat tertinggi'] };
+  const sy = SYARAT_TINGKAT[next], kurang = [];
+  if (d.warga.length < sy.warga) kurang.push(`warga ${d.warga.length}/${sy.warga}`);
+  if (proyekCount(d) < sy.proyek) kurang.push(`proyek umum ${proyekCount(d)}/${sy.proyek}`);
+  for (const k of sy.wajib) if (!d.proyek[k]) kurang.push(PROYEK[k].nama);
+  if (d.kas < sy.kas) kurang.push(`kas ${d.kas}/${sy.kas}`);
+  const hub = Object.values(d.diplomasi || {});
+  if (sy.diplomasi && hub.filter(v => v === 'dagang' || v === 'aliansi' || v === 'damai').length < sy.diplomasi)
+    kurang.push('minimal 1 perjanjian diplomasi (dagang/aliansi/damai)');
+  if (sy.damaiDuaWilayah && !(['awal', 'pulau'].every(t => ['aliansi', 'damai'].includes((d.diplomasi || {})[t]))))
+    kurang.push('aliansi/damai dengan Desa Awal DAN Pulau Laras');
+  return { next, kurang };
 }
+const syaratKecamatan = d => syaratNaik(d).kurang;
 function tickEkonomi() {
   for (const d of world.settlements) {
-    const cap = d.tingkat === 'Kecamatan' ? 30 : 12;
+    const cap = [12, 30, 45, 60, 80, 100][tierIdx(d)]; d.diplomasi ??= {}; d.usulanDiplomasi ??= [];
     // warga pindah datang kalau ada rumah/tanah, layanan, keamanan, pajak wajar
-    const plotKosong = d.plots.find(pl => !pl.owner && !pl.warga);
-    if (plotKosong && d.warga.length < cap && layanan(d) >= 4 && d.pajak <= 15) {
+    // rumah warga: petak tanah, sesudah Kabupaten juga blok rumah warga bertingkat
+    const adaTempat = d.plots.some(pl => !pl.owner && !pl.warga) || tierIdx(d) >= 2;
+    if (adaTempat && d.warga.length < cap && layanan(d) >= 4 && d.pajak <= 15) {
       const datang = layanan(d) >= 8 ? 2 : 1;
       for (let i = 0; i < datang; i++) {
-        const pl = d.plots.find(pl => !pl.owner && !pl.warga);
-        if (!pl || d.warga.length >= cap) break;
+        const pl = d.plots.find(pl => !pl.owner && !pl.warga) || null;
+        if ((!pl && tierIdx(d) < 2) || d.warga.length >= cap) break;
         const nama = NAMA_WARGA.find(n => !d.warga.some(w => w.nama === n)) || ('Warga' + uid());
         const w = { nama, role: ROLE_WARGA[d.warga.length % ROLE_WARGA.length], uang: 50, lapar: 80,
           kerja: (d.proyek.pos && !d.warga.some(x => x.kerja === 'penjaga')) ? 'penjaga' : 'usaha',
-          plot: pl.id, employer: null, tarif: 0, tickKerja: 0 };
-        pl.warga = nama; pl.jenis = 'rumah-warga';
+          plot: pl ? pl.id : null, employer: null, tarif: 0, tickKerja: 0 };
+        if (pl) { pl.warga = nama; pl.jenis = 'rumah-warga'; }
         d.warga.push(w);
         broadcast('chat', { id: 'sistem', name: '🏡 ' + d.nama, text: `${nama} (${w.role}) pindah jadi warga ${d.nama}!` });
       }
@@ -310,7 +389,10 @@ function tickEkonomi() {
         }
       }
       if (w.kerja === 'penjaga') d.kas -= gaji;
-      if (w.kerja === 'usaha') { d.kas += gaji + 2; d.kas -= gaji; } // pasar ekspor hasil warga (+3 margin), lalu bayar upah warga
+      if (w.kerja === 'usaha') { // pasar ekspor hasil warga; perjanjian dagang menaikkan margin, embargo memutusnya
+        const hub = Object.values(d.diplomasi || {});
+        const margin = hub.includes('embargo') ? 0 : 2 + hub.filter(v => v === 'dagang').length;
+        d.kas += gaji + margin; d.kas -= gaji; }
       const pajak = Math.round(gaji * d.pajak / 100);
       w.uang += gaji - pajak; d.kas += pajak;
       // sewa tanah ke kas desa
@@ -362,6 +444,24 @@ function cekDungeon() {
   return ` Gelombang ${d.wave} datang!`;
 }
 
+// M5: catat ending personal sekali; dunia & pemukiman tetap berjalan (GDD §19).
+function catatEnding(p, id) {
+  if (!p.endings.includes(id)) { p.endings.push(id);
+    const e = ENDINGS.find(e => e.id === id);
+    broadcast('chat', { id: 'sistem', name: '🏆 Ending', text: `${p.name} mencapai ending ${e.ikon} ${e.nama}! Hidupnya berlanjut, dunia tetap berjalan.` });
+    return e; }
+  return null;
+}
+function cekEnding(p) {
+  const d = desaSaya(p);
+  if (d && d.tingkat === 'Negara' && (p.blessed || 0) >= 3) catatEnding(p, 'greatest');
+  if ((p.blessed || 0) >= 5 && (world.houses[p.id] || d)) catatEnding(p, 'blessedAgung');
+  if (['awal', 'ombak', 'agung'].every(a => p.altar.includes(a))) catatEnding(p, 'penjagaAltar');
+  if (d && ['awal', 'pulau'].every(t => ['aliansi', 'damai'].includes((d.diplomasi || {})[t]))) catatEnding(p, 'peaceTreaty');
+  const elemenDikuasai = new Set([SKILLS[p.role]?.elemen, ...p.marks]).size;
+  if (elemenDikuasai >= 20 && p.skillLv >= 5) catatEnding(p, 'masterOfAll');
+}
+
 const ACTIONS = {
   makan(p) { const e = bayar(p, COST.makan, 'makan'); if (e) return e;
     p.lapar = 100; p.haus = clamp(p.haus + 40, 0, 100); p.hp = clamp(p.hp + 10, 0, 100); p.mana = 100;
@@ -411,7 +511,7 @@ const ACTIONS = {
     return { msg: `Jual ${n} bahan (${h}/butir)` + (nl ? ` + ${nl} bahan langka boss (70/butir)` : '') + `: +${total} koin` }; },
   persembahan(p) {
     if (p.ikan <= 0) return { err: 'Altar butuh persembahan (1 ikan).' };
-    p.ikan--;
+    p.ikan--; if (!p.altar.includes('awal')) p.altar.push('awal');
     if (Math.random() < 0.55) { p.blessed = clamp((p.blessed || 0) + 1, 0, 3); p.hp = 100;
       return { msg: '✨ Dewa merespons! Kamu diberkati (blessed ' + p.blessed + ').', blessed: p.blessed }; }
     return { msg: 'Altar sunyi. Dewa belum merespons.' };
@@ -450,8 +550,8 @@ const ACTIONS = {
         world.monsters = world.monsters.filter(mo => mo !== target);
         p.killCount++;
         if (target.jenis === 'boss') { p.bahanLangka++; msg += ` 👑 ${target.nama} kalah! Dapat 1 bahan langka.`; }
-        else { p.bahan += target.jenis === 'pulau' ? 2 : 1;
-          msg += ` ${target.nama} kalah! Dapat ${target.jenis === 'pulau' ? 2 : 1} bahan monster.`; }
+        else { const nb = target.jenis === 'jauh' ? 3 : target.jenis === 'pulau' ? 2 : 1; p.bahan += nb;
+          msg += ` ${target.nama} kalah! Dapat ${nb} bahan monster.`; }
         // quest dunia: progres bersama semua pemain
         const qd = world.questDunia; qd.progres++; p.kontribusiDunia++;
         if (qd.progres >= qd.target) {
@@ -653,7 +753,7 @@ const ACTIONS = {
     const d = desaSaya(p); if (!d) return { err: 'Dirikan desa dulu di lahan timur.' };
     const pr = PROYEK[b.jenis]; if (!pr) return { err: 'Proyek tidak dikenal.' };
     if (d.proyek[b.jenis]) return { err: pr.nama + ' sudah dibangun.' };
-    if (pr.kecamatan && d.tingkat !== 'Kecamatan') return { err: pr.nama + ' terbuka sesudah naik Kecamatan.' };
+    if ((pr.minTier || 0) > tierIdx(d)) return { err: pr.nama + ' terbuka sesudah naik ' + TINGKAT[pr.minTier] + ' (sekarang ' + d.tingkat + ').' };
     if (d.kas < pr.biaya) return { err: `Kas desa kurang (${d.kas}/${pr.biaya}). Warga membayar sewa+pajak tiap siklus ekonomi.` };
     d.kas -= pr.biaya; d.proyek[b.jenis] = true; broadcastWorld();
     return { msg: `${pr.ikon} ${pr.nama} dibangun di ${d.nama} dari kas desa (-${pr.biaya}). Layanan desa naik, warga makin tertarik pindah.` };
@@ -663,7 +763,11 @@ const ACTIONS = {
     const persen = Math.floor(+b.persen);
     if (!(persen >= 0 && persen <= 20)) return { err: 'Pajak 0-20%. Di atas 15% warga mulai pindah pergi.' };
     d.pajak = persen; broadcastWorld();
-    return { msg: `🧾 Pajak ${d.nama} diatur ${persen}%.` + (persen > 15 ? ' Hati-hati: warga bisa pindah!' : '') };
+    let extra = '';
+    if (persen >= 20 && (p.blessed || 0) > 0) { p.blessed--;
+      extra = ` Warga tertekan, blessed-mu padam sebagian (sisa ${p.blessed}).`;
+      if (p.blessed <= 0) catatEnding(p, 'ditinggalBlessed'); }
+    return { msg: `🧾 Pajak ${d.nama} diatur ${persen}%.` + (persen > 15 ? ' Hati-hati: warga bisa pindah!' : '') + extra };
   },
   beliTanah(p, b) {
     const d = world.settlements.find(d => d.id === b.desa); if (!d) return { err: 'Desa tidak ditemukan.' };
@@ -712,12 +816,17 @@ const ACTIONS = {
   },
   naikTingkat(p) {
     const d = desaSaya(p); if (!d) return { err: 'Dirikan desa dulu.' };
-    if (d.tingkat !== 'Desa') return { err: d.nama + ' sudah ' + d.tingkat + '. Kabupaten menyusul di wilayah berikutnya.' };
-    const kurang = syaratKecamatan(d);
-    if (kurang.length) return { err: 'Belum bisa naik Kecamatan. Kurang: ' + kurang.join(', ') + '.' };
-    d.tingkat = 'Kecamatan'; broadcastWorld();
-    broadcast('chat', { id: 'sistem', name: '🎉 Naik Tingkat', text: `${d.nama} resmi naik jadi KECAMATAN! Kantor kecamatan, patroli, dan tabib tetap terbuka.` });
-    return { msg: `🎉 ${d.nama} naik jadi KECAMATAN! Warga ${d.warga.length}, kas ${d.kas}. Terbuka: kantor kecamatan, patroli keamanan, tabib tetap, kapasitas warga 30.` };
+    const { next, kurang } = syaratNaik(d);
+    if (!next) return { err: d.nama + ' sudah Negara, tingkat tertinggi. Bangun istana negara & Altar Agung Langit!' };
+    if (kurang.length) return { err: `Belum bisa naik ${next}. Kurang: ` + kurang.join(', ') + '.' };
+    d.tingkat = next; broadcastWorld();
+    const terbuka = { Kecamatan: 'kantor kecamatan, patroli, tabib tetap, kapasitas warga 30',
+      Kabupaten: 'kantor kabupaten, rumah sakit, pasar besar, galangan kapal, perpustakaan, blok rumah warga',
+      Kota: 'balai kota, bank, arena resmi, universitas skill/elemen, tembok kota',
+      Provinsi: 'istana provinsi, jalan antar-kota, armada, altar dewa wilayah',
+      Negara: 'istana negara, segel negara, diplomasi penuh, armada negara, jalan ke Altar Agung Langit' }[next];
+    broadcast('chat', { id: 'sistem', name: '🎉 Naik Tingkat', text: `${d.nama} resmi naik jadi ${next.toUpperCase()}! ${next === 'Negara' ? 'Negara pertama peristiwa besar server!' : ''}` });
+    return { msg: `🎉 ${d.nama} naik jadi ${next.toUpperCase()}! Warga ${d.warga.length}, kas ${d.kas}. Terbuka: ${terbuka}.` };
   },
   beliAsuransi(p, b) {
     const d = desaSaya(p);
@@ -767,6 +876,7 @@ const ACTIONS = {
     if (regionOf(p) !== 'pulau') return { err: 'Altar Ombak ada di Pulau Laras.' };
     if (p.bahanLangka <= 0 && p.ikan < 2) return { err: 'Altar Ombak butuh persembahan: 1 bahan langka atau 2 ikan.' };
     if (p.bahanLangka > 0) p.bahanLangka--; else p.ikan -= 2;
+    if (!p.altar.includes('ombak')) p.altar.push('ombak');
     if (Math.random() < 0.7) { p.blessed = clamp((p.blessed || 0) + 1, 0, 5); p.hp = 100; p.mana = 100;
       const tingkat = p.blessed >= 5 ? 'Blessed Agung' : p.blessed >= 3 ? 'Diberkati' : 'Dikenal';
       return { msg: `🌊 Sang Penjaga Ombak merespons! Blessed ${p.blessed} (${tingkat}).`, blessed: p.blessed }; }
@@ -779,6 +889,9 @@ const ACTIONS = {
     if (p.bahan < 1) return { err: 'Belajar elemen butuh 1 bahan monster + 15 koin. Kalahkan monster dulu.' };
     const err = bayar(p, 15, 'belajar elemen'); if (err) return err;
     p.bahan--; p.marks.push(e.nama);
+    if ((e.nama === 'Bayangan' || e.nama === 'Racun') && (p.blessed || 0) >= 3) {
+      p.blessed = 0; catatEnding(p, 'corrupted');
+      return { msg: `${e.ikon} Kekuatan terlarang ${e.nama} merasuki hatimu. Blessed padam, warga & altar menjauh... (ending Corrupted Heart tercatat, hidup berlanjut)` }; }
     const gelar = gelarOf(p);
     return { msg: `${e.ikon} Tanda Skill baru: ${e.skill} (${e.nama})! Petani bisa sihir, Archmage menguasai semua.` + (gelar ? ` Gelar: ${gelar}!` : '') };
   },
@@ -879,6 +992,125 @@ const ACTIONS = {
     world.bibitListings.splice(i, 1); p.bibit++; broadcastWorld();
     return { msg: `🌱 Beli ${l.bibit} musim ${l.musim} dari ${l.sellerName} (${l.harga} koin). Bibit luar musim tetap bisa ditanam!` };
   },
+  // --- M5: diplomasi antar-pemukiman (tanpa perang penghancur rumah, GDD §15) ---
+  diplomasi(p, b) {
+    const d = desaSaya(p); if (!d) return { err: 'Diplomasi dilakukan kepala desa. Dirikan desa dulu.' };
+    if (!['dagang', 'aliansi', 'damai', 'embargo'].includes(b.jenis)) return { err: 'Jenis diplomasi: dagang, aliansi, damai, embargo.' };
+    d.diplomasi ??= {}; d.usulanDiplomasi ??= [];
+    const targetDesa = world.settlements.find(x => x.id === b.target);
+    if (b.target === d.id) return { err: 'Tidak bisa diplomasi dengan desa sendiri.' };
+    if (!targetDesa && !['awal', 'pulau'].includes(b.target)) return { err: 'Pemukiman tujuan tidak ditemukan.' };
+    const namaTarget = targetDesa ? targetDesa.nama : b.target === 'awal' ? 'Desa Awal' : 'Pulau Laras';
+    if (targetDesa) { // desa pemain: usulan, kepala desa sana yang menerima
+      targetDesa.usulanDiplomasi ??= [];
+      targetDesa.usulanDiplomasi = targetDesa.usulanDiplomasi.filter(u => u.dari !== d.id);
+      targetDesa.usulanDiplomasi.push({ dari: d.id, dariNama: d.nama, jenis: b.jenis });
+      broadcastWorld();
+      return { msg: `🕊️ Usulan ${b.jenis} terkirim ke ${namaTarget}. Kepala desanya menerima di panel desa mereka.` };
+    }
+    // pemukiman NPC menerima kalau reputasi desa cukup (embargo selalu bisa sepihak)
+    if (b.jenis !== 'embargo' && (d.reputasi || 0) < 6)
+      return { err: `${namaTarget} belum percaya (reputasi ${Math.round(d.reputasi || 0)}/6). Bangun layanan & keamanan, pajak wajar.` };
+    d.diplomasi[b.target] = b.jenis; broadcastWorld();
+    const efek = { dagang: 'Margin ekspor warga naik tiap siklus ekonomi.', aliansi: 'Keamanan desa naik, saling menjaga jalan dagang.',
+      damai: 'Hubungan rukun, syarat naik Negara & ending Peace Treaty.', embargo: 'Ekspor warga terputus — kas seret, pikir lagi.' }[b.jenis];
+    broadcast('chat', { id: 'sistem', name: '🕊️ Diplomasi', text: `${d.nama} dan ${namaTarget} sepakat: ${b.jenis}.` });
+    return { msg: `🕊️ Perjanjian ${b.jenis} dengan ${namaTarget} disepakati. ${efek}` };
+  },
+  terimaDiplomasi(p, b) {
+    const d = desaSaya(p); if (!d) return { err: 'Dirikan desa dulu.' };
+    d.diplomasi ??= {}; d.usulanDiplomasi ??= [];
+    const u = d.usulanDiplomasi.find(u => u.dari === b.dari);
+    if (!u) return { err: 'Usulan diplomasi tidak ditemukan.' };
+    const dari = world.settlements.find(x => x.id === u.dari);
+    d.diplomasi[u.dari] = u.jenis;
+    if (dari) { dari.diplomasi ??= {}; dari.diplomasi[d.id] = u.jenis; }
+    d.usulanDiplomasi = d.usulanDiplomasi.filter(x => x !== u);
+    broadcastWorld();
+    return { msg: `🕊️ Perjanjian ${u.jenis} dengan ${u.dariNama} diterima! Dua pemukiman terhubung.` };
+  },
+  tolakDiplomasi(p, b) {
+    const d = desaSaya(p); if (!d) return { err: 'Dirikan desa dulu.' };
+    d.usulanDiplomasi = (d.usulanDiplomasi || []).filter(u => u.dari !== b.dari);
+    broadcastWorld();
+    return { msg: 'Usulan diplomasi ditolak dengan sopan. Tidak ada perang, hanya belum sepakat.' };
+  },
+  // --- M5: wilayah jauh + Altar Agung Langit ---
+  berlayarJauh(p, b) {
+    const keJauh = b.tujuan === 'jauh';
+    const dari = keJauh ? { x: 960, y: 2980, nama: 'Dermaga Ekspedisi (selatan Pulau Laras)' }
+                        : { x: 960, y: 3380, nama: 'Dermaga Wilayah Jauh' };
+    if (Math.hypot(p.x - dari.x, p.y - dari.y) > 320) return { err: 'Berlayar jauh dari ' + dari.nama + '. Jalan ke sana dulu.' };
+    if (regionOf(p) === (keJauh ? 'jauh' : 'pulau')) return { err: 'Kamu sudah di wilayah tujuan.' };
+    if (keJauh && regionOf(p) !== 'pulau') return { err: 'Wilayah jauh dibuka bertahap: berlayar dulu ke Pulau Laras, lalu ekspedisi dari dermaga selatannya.' };
+    if (!p.kapal) { const e = bayar(p, 75, 'tiket ekspedisi jauh'); if (e) return e;
+      // badai laut dalam: memaksa berlayar tanpa kapal sendiri saat badan lemah/lapar berisiko tenggelam
+      if (keJauh && (p.hp < 40 || p.lapar < 25) && Math.random() < 0.5) {
+        p.ikan = 0; p.hp = 25; p.x = 960; p.y = 860; catatEnding(p, 'drowned');
+        broadcast('move', pub(p));
+        return { msg: '🌊 Badai laut dalam! Kapal ekspedisi karam, kamu terdampar dan diselamatkan ke Penginapan Bulan. Ikan hilang. (ending Drowned tercatat)' }; } }
+    if (keJauh && p.kapal && p.lapar < 15 && p.ikan <= 0 && p.panen <= 0) {
+      p.hp = 25; p.x = 960; p.y = 3380; catatEnding(p, 'lostAtSea'); broadcast('move', pub(p));
+      return { msg: '🏝️ Kapalmu hancur di laut dalam tanpa bekal. Kamu hidup sebagai pertapa pulau jauh... sampai Dermaga Wilayah Jauh. (ending Lost at Sea tercatat)' }; }
+    p.x = 960; p.y = keJauh ? 3380 : 2980;
+    p.lapar = clamp(p.lapar - 14, 0, 100); p.haus = clamp(p.haus - 14, 0, 100); p.ngantuk = clamp(p.ngantuk + 10, 0, 100);
+    broadcast('move', pub(p));
+    return { msg: keJauh
+      ? '🧭 Ekspedisi menyeberangi laut dalam... sampai di Wilayah Jauh! Gurun barat, tundra timur, gunung berapi selatan, Altar Agung Langit di plateau utara. Bawa pakaian cuaca & bekal!'
+      : '⛵ Berlayar pulang dari wilayah jauh ke Pulau Laras.' };
+  },
+  kumpulWilayah(p) {
+    const zona = zonaJauh(p);
+    const key = Object.keys(SUMBER).find(k => SUMBER[k].zona === zona);
+    if (!key) return { err: 'Kumpulkan sumber di gurun (garam), tundra (kristal es), vulkanik (obsidian), atau pantai laut dalam (ikan dalam).' };
+    if (now() - (p.cd.kumpul || 0) < 8000) return { err: 'Tunggu sebentar, sumbernya belum terkumpul lagi...' };
+    p.cd.kumpul = now(); p.sumber[key]++;
+    p.haus = clamp(p.haus - 6, 0, 100); p.bersih = clamp(p.bersih - 6, 0, 100);
+    return { msg: `🧺 Dapat ${SUMBER[key].nama}! (punya ${p.sumber[key]}, jual ${SUMBER[key].harga} koin di Pasar Ekspedisi, persembahan Altar Agung butuh garam+kristal+obsidian)` };
+  },
+  jualSumber(p) {
+    let total = 0; const rincian = [];
+    for (const [k, v] of Object.entries(SUMBER)) if (p.sumber[k] > 0) {
+      total += p.sumber[k] * v.harga; rincian.push(`${p.sumber[k]} ${v.nama}`); p.sumber[k] = 0; }
+    if (!total) return { err: 'Tidak ada sumber wilayah jauh untuk dijual.' };
+    p.uang += total;
+    return { msg: `🧺 Jual ${rincian.join(', ')} di Pasar Ekspedisi: +${total} koin` };
+  },
+  persembahanAgung(p) {
+    if (Math.hypot(p.x - 1440, p.y - 3480) > 340) return { err: 'Altar Agung Langit ada di plateau utara Wilayah Jauh.' };
+    if (p.sumber.garam < 1 || p.sumber.kristalEs < 1 || p.sumber.obsidian < 1)
+      return { err: `Altar Agung butuh persembahan semua wilayah: 1 Garam Gurun (${p.sumber.garam}), 1 Kristal Es (${p.sumber.kristalEs}), 1 Obsidian (${p.sumber.obsidian}).` };
+    p.sumber.garam--; p.sumber.kristalEs--; p.sumber.obsidian--;
+    if (!p.altar.includes('agung')) p.altar.push('agung');
+    p.blessed = clamp((p.blessed || 0) + 2, 0, 5); p.hp = 100; p.mana = 100;
+    broadcast('chat', { id: 'sistem', name: '🌌 Altar Agung', text: `Langit terbuka di atas ${p.name}! Semua lonceng altar berdentang.` });
+    return { msg: `🌌 Dewa Agung Langit merespons! Blessed ${p.blessed}${p.blessed >= 5 ? ' (Blessed Agung)' : ''}. Negara yang rukun & altar yang hidup diakui langit.`, blessed: p.blessed };
+  },
+  ujianWaktu(p) {
+    if (Math.hypot(p.x - 1440, p.y - 3480) > 340) return { err: 'Ujian Waktu di Altar Agung Langit, Wilayah Jauh.' };
+    if (!p.marks.includes('Waktu')) return { err: 'Ujian Waktu butuh Tanda Skill Waktu. Belajar di Bengkel dulu.' };
+    p.x = 960; p.y = 860; p.ngantuk = 0; catatEnding(p, 'timeLoop');
+    broadcast('move', pub(p));
+    return { msg: '⏳ Bayangan jam bergerak mundur... kamu gagal ujian Waktu dan bangun lagi di Penginapan Bulan. (ending Time Loop tercatat)' };
+  },
+  pilihHidupTenang(p) {
+    if (!world.houses[p.id] && !desaSaya(p)) return { err: 'Punya rumah atau desa dulu, baru bisa memilih hidup tenang merawatnya.' };
+    const e = catatEnding(p, 'rumahTenang');
+    return { msg: e ? '🏡 Kamu menolak takhta. Hidup tenang merawat rumah, altar desa, dan warga. (ending Rumah yang Tenang tercatat)'
+                    : '🏡 Hidup tenangmu berlanjut. Warga mengenalmu sebagai penjaga rumah & altar desa.' };
+  },
+  berkorban(p) {
+    const mo = world.monsters.find(mo => Math.hypot(mo.x - p.x, mo.y - p.y) < 240);
+    if (!mo) return { err: 'Tidak ada monster dekat yang mengancam party/warga.' };
+    const party = p.partyId && world.parties[p.partyId];
+    const dilindungi = party ? party.members.filter(id => id !== p.id && players[id]) : [];
+    if (!dilindungi.length && mo.jenis !== 'boss') return { err: 'Berkorban untuk melindungi party dari monster/boss. Ajak party dulu.' };
+    p.hp = 10; mo.hp -= 60;
+    if (mo.hp <= 0) { world.monsters = world.monsters.filter(x => x !== mo); spawnMonsters(); }
+    for (const id of dilindungi) players[id].hp = clamp(players[id].hp + 30, 0, 100);
+    catatEnding(p, 'sacrifice'); broadcastWorld();
+    return { msg: `🛡️ Kamu menghadang ${mo.nama} demi party! HP-mu sisa 10, party pulih. (ending Sacrifice tercatat — kamu selamat, tabib merawatmu)` };
+  },
 };
 
 // monster wander + serangan dekat (server tick)
@@ -895,8 +1127,9 @@ setInterval(() => {
         mo.y += (target.y - mo.y) / best * (mo.jenis === 'boss' ? 20 : 30); changed = true; }
     } else {
       if (mo.t <= 0) { mo.t = 3 + Math.random() * 4;
-        mo.tx = clamp(mo.x + (Math.random() - .5) * 300, 80, mo.jenis === 'pulau' ? 2800 : 1840);
-        mo.ty = mo.jenis === 'pulau' ? clamp(mo.y + (Math.random() - .5) * 200, 2200, 2820)
+        mo.tx = clamp(mo.x + (Math.random() - .5) * 300, 80, mo.jenis === 'slime' ? 1840 : 2800);
+        mo.ty = mo.jenis === 'jauh' ? clamp(mo.y + (Math.random() - .5) * 200, 3380, 4240)
+              : mo.jenis === 'pulau' ? clamp(mo.y + (Math.random() - .5) * 200, 2200, 2820)
                                       : clamp(mo.y + (Math.random() - .5) * 160, 1160, 1300); }
       const dx = mo.tx - mo.x, dy = mo.ty - mo.y, d = Math.hypot(dx, dy);
       if (d > 6) { mo.x += dx / d * 26; mo.y += dy / d * 26; changed = true; }
@@ -904,7 +1137,7 @@ setInterval(() => {
     for (const id of online.keys()) {
       const p = players[id];
       if (p && Math.hypot(p.x - mo.x, p.y - mo.y) < 46) {
-        p.hp = clamp(p.hp - (mo.jenis === 'boss' ? 4 : mo.jenis === 'pulau' || mo.jenis === 'dungeon' ? 3 : 2), 10, 100);
+        p.hp = clamp(p.hp - (mo.jenis === 'boss' ? 4 : mo.jenis === 'jauh' ? 4 : mo.jenis === 'pulau' || mo.jenis === 'dungeon' ? 3 : 2), 10, 100);
         broadcast('diserang', { id: p.id, hp: Math.round(p.hp), oleh: mo.nama });
       }
     }
@@ -959,6 +1192,7 @@ const server = http.createServer(async (req, res) => {
     if (!p || !ACTIONS[b.action]) return json(res, 400, { err: 'aksi tidak dikenal' });
     tickNeeds(p);
     const r = ACTIONS[b.action](p, b);
+    if (!r.err) cekEnding(p);
     save();
     if (r.blessed) broadcast('blessed', { id: p.id, name: p.name, blessed: p.blessed });
     return json(res, r.err ? 400 : 200, { ...r, me: full(p), state: worldPub() });
@@ -973,5 +1207,5 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
 });
-if (process.env.ASORUNE_NO_LISTEN !== '1') server.listen(PORT, () => console.log('Asorune M4 http://localhost:' + PORT));
+if (process.env.ASORUNE_NO_LISTEN !== '1') server.listen(PORT, () => console.log('Asorune M5 http://localhost:' + PORT));
 export { server };

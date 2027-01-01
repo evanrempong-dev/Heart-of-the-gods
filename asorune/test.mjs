@@ -1,4 +1,4 @@
-// Asorune M1+M2+M3+M4 test: 2 akun, guild, quest, order escrow, lowongan, rekrut NPC,
+// Asorune M1+M2+M3+M4+M5 test: 2 akun, guild, quest, order escrow, lowongan, rekrut NPC,
 // Tanda Skill vs monster, penyakit/mandi/obat, bibit musiman, toko sewa+interior,
 // rumah, anti-teleport, save. Data terisolasi di folder temp.
 import { spawn } from 'node:child_process';
@@ -315,10 +315,112 @@ try {
   ok(relogF.j.me.marks.includes('Petir') && relogF.j.me.perkakas?.nama === 'Tombak Petir' && relogF.j.me.party?.length === 2,
     'save M4: tanda elemen + perkakas + party tetap sesudah login ulang');
 
+  // ===== M5 diplomasi, naik Kabupaten→Negara, wilayah jauh, Altar Agung, ending =====
+  ok(page.includes('Altar Agung'), 'halaman game M5: Altar Agung Langit ada di client');
+  ok((await state(C)).state.endingsDef.length === 12, '12 ending terdaftar di state');
+  ok((await state(F)).state.monsters.some(mo => mo.jenis === 'jauh'), 'monster wilayah jauh berkeliaran');
+  // diplomasi NPC: dagang lalu aliansi dua wilayah -> Peace Treaty
+  const dip1 = await act(C, 'diplomasi', { target: 'awal', jenis: 'dagang' });
+  ok(dip1.s === 200, 'diplomasi perjanjian dagang dengan Desa Awal');
+  ok((await act(C, 'diplomasi', { target: 'pulau', jenis: 'aliansi' })).s === 200, 'diplomasi aliansi dengan Pulau Laras');
+  const dip3 = await act(C, 'diplomasi', { target: 'awal', jenis: 'aliansi' });
+  ok(dip3.s === 200 && dip3.j.me.endings.includes('peaceTreaty'), 'aliansi dua wilayah: ending Peace Treaty tercatat');
+  ok((await act(D, 'diplomasi', { target: 'awal', jenis: 'dagang' })).s === 400, 'bukan kepala desa tidak bisa diplomasi');
+  // diplomasi antar desa pemain: usulan + terima
+  const hLogin = await post('/api/login', { name: 'UjiH', role: 'Pedagang', color: '#888888' });
+  const H = hLogin.j.me.id;
+  const dirikanH = await act(H, 'dirikanDesa', { nama: 'Desa H' });
+  ok(dirikanH.s === 200, 'desa pemain kedua berdiri (slot 2)');
+  const desaHId = dirikanH.j.me.desaId;
+  ok((await act(C, 'diplomasi', { target: desaHId, jenis: 'dagang' })).s === 200, 'usulan dagang antar desa pemain terkirim');
+  const terimaDip = await act(H, 'terimaDiplomasi', { dari: desaId });
+  ok(terimaDip.s === 200, 'kepala desa lain menerima perjanjian dagang');
+  desa = (await state(C)).state.settlements.find(x => x.id === desaId);
+  ok(desa.diplomasi[desaHId] === 'dagang', 'hubungan dagang tercatat di dua pemukiman');
+  // naik bertahap Kabupaten -> Kota -> Provinsi -> Negara
+  async function tungguDesa(syarat, label) {
+    for (let i = 0; i < 90; i++) {
+      desa = (await state(C)).state.settlements.find(x => x.id === desaId);
+      if (syarat(desa)) return desa;
+      await sleep(800);
+    }
+    console.log('  (timeout tunggu ' + label + ': warga=' + desa.warga.length + ' kas=' + desa.kas + ')');
+    return desa;
+  }
+  async function bangun(jenisList) {
+    for (const jenis of jenisList) {
+      await tungguDesa(d => d.kas >= { gudangBesar:200, jalan:40, rumahSakit:250, pasarBesar:250, galangan:200, perpustakaan:200,
+        tembok:300, bank:350, arena:300, universitas:400, istanaProvinsi:600, jalanAntarKota:450, armada:500, altarWilayah:450 }[jenis], 'kas ' + jenis);
+      ok((await act(C, 'proyekUmum', { jenis })).s === 200, 'proyek tingkat lanjut dari kas: ' + jenis);
+    }
+  }
+  ok((await act(C, 'proyekUmum', { jenis: 'bank' })).s === 400, 'proyek Kota ditolak sebelum naik Kota');
+  await bangun(['gudangBesar', 'jalan']);
+  await tungguDesa(d => d.warga.length >= 10 && d.kas >= 200, 'Kabupaten');
+  let naik5 = await act(C, 'naikTingkat');
+  ok(naik5.s === 200 && naik5.j.me.desa.tingkat === 'Kabupaten', 'Kecamatan naik jadi Kabupaten (warga+proyek+kas)');
+  await bangun(['rumahSakit', 'pasarBesar', 'galangan', 'perpustakaan']);
+  await tungguDesa(d => d.warga.length >= 14 && d.kas >= 400, 'Kota');
+  naik5 = await act(C, 'naikTingkat');
+  ok(naik5.s === 200 && naik5.j.me.desa.tingkat === 'Kota', 'Kabupaten naik jadi Kota');
+  await bangun(['tembok', 'bank', 'arena', 'universitas']);
+  await tungguDesa(d => d.warga.length >= 18 && d.kas >= 700, 'Provinsi');
+  naik5 = await act(C, 'naikTingkat');
+  ok(naik5.s === 200 && naik5.j.me.desa.tingkat === 'Provinsi', 'Kota naik jadi Provinsi (diplomasi terpenuhi)');
+  await bangun(['istanaProvinsi', 'jalanAntarKota', 'armada', 'altarWilayah']);
+  await tungguDesa(d => d.warga.length >= 22 && d.kas >= 1000, 'Negara');
+  naik5 = await act(C, 'naikTingkat');
+  ok(naik5.s === 200 && naik5.j.me.desa.tingkat === 'Negara', 'Provinsi naik jadi NEGARA (aliansi dua wilayah terpenuhi)');
+  ok((await act(C, 'naikTingkat')).s === 400, 'Negara tingkat tertinggi, naik lagi ditolak');
+  // wilayah jauh: bertahap lewat Pulau Laras
+  ok((await act(F, 'berlayarJauh', { tujuan: 'jauh' })).s === 400, 'berlayar jauh dari Desa Awal ditolak (bertahap)');
+  await act(F, 'makan');
+  await walkTo(F, 1465, 1280);
+  ok((await act(F, 'berlayar', { tujuan: 'pulau' })).s === 200, 'berlayar lagi ke Pulau Laras');
+  await walkTo(F, 960, 2980);
+  const jauh = await act(F, 'berlayarJauh', { tujuan: 'jauh' });
+  ok(jauh.s === 200 && jauh.j.me.region === 'jauh', 'ekspedisi laut dalam sampai Wilayah Jauh');
+  await walkTo(F, 400, 3650);
+  const garam = await act(F, 'kumpulWilayah');
+  ok(garam.s === 200 && garam.j.me.sumber.garam >= 1 && garam.j.me.zona === 'gurun', 'kumpul Garam Gurun di gurun');
+  await walkTo(F, 2350, 3550); await sleep(8200);
+  const kristal = await act(F, 'kumpulWilayah');
+  ok(kristal.s === 200 && kristal.j.me.sumber.kristalEs >= 1, 'kumpul Kristal Es di tundra');
+  await walkTo(F, 1500, 3980); await sleep(8200);
+  const obsidian = await act(F, 'kumpulWilayah');
+  ok(obsidian.s === 200 && obsidian.j.me.sumber.obsidian >= 1, 'kumpul Obsidian di gunung berapi');
+  await walkTo(F, 500, 4200); await sleep(8200);
+  const ikanDalam = await act(F, 'kumpulWilayah');
+  ok(ikanDalam.s === 200 && ikanDalam.j.me.sumber.ikanDalam >= 1, 'tangkap Ikan Laut Dalam di pantai selatan');
+  await walkTo(F, 1440, 3480);
+  const blessedSebelum = (await state(F)).me.blessed;
+  const agung = await act(F, 'persembahanAgung');
+  ok(agung.s === 200 && agung.j.me.blessed >= Math.min(5, blessedSebelum + 2) && agung.j.me.altar.includes('agung'),
+    'persembahan Altar Agung Langit: blessed naik (blessed=' + agung.j.me.blessed + ')');
+  const uangSebelumSumber = (await state(F)).me.uang;
+  const jualS = await act(F, 'jualSumber');
+  ok(jualS.s === 200 && jualS.j.me.uang === uangSebelumSumber + 50, 'jual Ikan Laut Dalam di Pasar Ekspedisi +50');
+  await walkTo(F, 960, 3380);
+  ok((await act(F, 'berlayarJauh', { tujuan: 'pulau' })).s === 200, 'berlayar pulang wilayah jauh ke Pulau Laras');
+  await walkTo(F, 1465, 1660);
+  ok((await act(F, 'berlayar', { tujuan: 'awal' })).s === 200, 'berlayar pulang ke Desa Awal');
+  await act(F, 'menjala');
+  await act(F, 'persembahan');
+  ok((await state(F)).me.endings.includes('penjagaAltar'), 'persembahan 3 altar: ending Penjaga Altar Dunia tercatat');
+  const tenang = await act(A, 'pilihHidupTenang');
+  ok(tenang.s === 200 && tenang.j.me.endings.includes('rumahTenang'), 'ending Rumah yang Tenang tercatat');
+  const relogC5 = await post('/api/login', { name: 'UjiC', role: 'Pedagang' });
+  ok(relogC5.j.me.desa?.tingkat === 'Negara' && relogC5.j.me.endings.includes('peaceTreaty'),
+    'save M5: Negara + ending tetap sesudah login ulang');
+  const relogF5 = await post('/api/login', { name: 'UjiF', role: 'Pandai Besi' });
+  ok(relogF5.j.me.altar.includes('agung') && relogF5.j.me.endings.includes('penjagaAltar'),
+    'save M5: altar agung + ending tetap sesudah login ulang');
+
   // anti-teleport + save
+  const xSebelumTeleport = (await state(A)).me.x;
   await post('/api/move', { id: A, x: 1900, y: 100, dir: 'right', moving: true });
   const st = await state(A);
-  ok(st.me.x < 1500, 'anti-teleport: lompat jauh ditahan server (x=' + st.me.x + ')');
+  ok(st.me.x <= xSebelumTeleport + 110 && st.me.x < 1900, 'anti-teleport: lompat jauh ditahan server (x ' + xSebelumTeleport + '->' + st.me.x + ')');
   await sleep(600);
   const relog = await post('/api/login', { name: 'UjiA', role: 'Petani' });
   ok(relog.j.me.id === A && relog.j.me.uang === st.me.uang && relog.j.me.rumah === true, 'save progres M2: login ulang data sama');

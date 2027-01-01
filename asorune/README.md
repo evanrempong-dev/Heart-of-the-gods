@@ -1,4 +1,4 @@
-# Asorune — M3 Desa Pemain Hidup (online)
+# Asorune — M5 Negara, Diplomasi, Wilayah Jauh & 12 Ending (online)
 
 Fantasy real life MMO app. GDD/PRD: `../heart-of-the-gods/GDD-PRD-ASORUNE-v13-MUSIM-TOKO.md`
 Palet warna & rasa UI mengikuti Hearthlight (MIT, © 2026 the Hearthlight authors — lihat `../hearthlight-dupe/LICENSE`); kode Asorune ditulis baru, aset prosedural. Original/dupe Hearthlight tidak disentuh.
@@ -6,7 +6,7 @@ Palet warna & rasa UI mengikuti Hearthlight (MIT, © 2026 the Hearthlight author
 ## Jalan
 ```
 node server.mjs        # http://localhost:8787
-node test.mjs          # tes M1+M2+M3 terisolasi (data temp): 64 PASS
+node test.mjs          # tes M1-M5 terisolasi (data temp): 143 PASS
 ```
 Tanpa dependency. Data: `data/players.json` + `data/world.json` (save atomik).
 Kontrol: WASD/panah/joystick jalan, **E** interaksi, **Q**/tombol Tanda Skill, Enter chat.
@@ -65,21 +65,85 @@ persembahan Altar Dewa → blessed, anti-teleport, save progres.
 - **Harga musiman**: ikan/panen berubah per musim (Dingin mahal, Panas murah),
   tampil di panel pasar dan dipakai jual + kirim muatan.
 
+## M4 yang baru jalan (pulau, elemen, dungeon)
+- **Pulau Laras** di seberang laut: pantai, danau, rawa Kepiting, gunung,
+  pelabuhan, Pasar Pulau, Penginapan Ombak, toko cabang, NPC pulau.
+  Berlayar dari dermaga (tiket kapal dagang 25 koin, atau **beli kapal sendiri**
+  500 koin = gratis selamanya); laut tidak bisa diseberangi jalan kaki.
+- **20 elemen lengkap** (Api…Kosmos): tiap elemen punya Tanda Skill, perkakas,
+  dan ramuan. Belajar elemen lintas role di Bengkel (15 koin + 1 bahan monster),
+  ganti Tanda Skill aktif semaumu — petani bisa sihir, kuasai 12 elemen =
+  gelar **Archmage** (6 = Penyihir Serba Bisa, skill Lv5 = Ahli role).
+  Tempa perkakas elemen (+6 damage), buat/minum ramuan elemen (HP+mana).
+- **Altar wilayah**: Altar Ombak di pulau (Sang Penjaga Ombak), persembahan
+  bahan langka/2 ikan, blessed naik sampai 5 (Dikenal→Diberkati→Blessed Agung).
+- **Party guild 2-4**: undang by nama, terima di Adventurer Guild; skill
+  penyembuh Tabib menyembuhkan anggota party dekat.
+- **Dungeon pertama Gua Laras**: 2 gelombang Kelelawar Gua + boss
+  **Penjaga Gua Laras** yang mengejar party; hadiah tiap anggota 90 koin +
+  1 bahan langka (jual 70). Solo boleh, berat. Monster pulau bahan 2x.
+- **Dagang antar-pulau**: kabar harga antar-kota (panen mahal di pulau, ikan
+  murah), pesanan Merchant Guild tujuan pulau bayaran 110 escrow — antar
+  ditolak kalau belum berlayar. Harga jual mengikuti kota tempat menjual.
+- **Quest dunia**: progres monster bersama semua pemain, selesai = semua
+  kontributor +50 koin, siklus naik.
+- **Toko bibit pemain lintas musim**: pajang bibitmu harga sendiri, pemain
+  lain membeli bibit luar musim dari penyimpan. **Toko cabang** di pulau
+  (1 toko per wilayah).
+
+## M5 yang baru jalan (negara, diplomasi, wilayah jauh, ending)
+- **Naik tingkat penuh**: Desa → Kecamatan → Kabupaten → Kota → Provinsi →
+  **Negara**, syarat gabungan warga + proyek + kas + diplomasi (bukan cuma
+  uang). Proyek tingkat lanjut: rumah sakit, pasar besar, galangan,
+  perpustakaan (Kabupaten); tembok, bank, arena, universitas (Kota); istana
+  provinsi, jalan antar-kota, armada, altar wilayah (Provinsi); istana
+  negara, segel negara, armada negara (Negara). Kapasitas warga naik
+  12→100, blok rumah warga bertingkat sesudah Kabupaten.
+- **Diplomasi**: kepala desa membuat perjanjian **dagang** (margin ekspor
+  warga naik), **aliansi** (keamanan naik), **damai**, atau **embargo**
+  (ekspor terputus) dengan Desa Awal, Pulau Laras, dan desa pemain lain
+  (usulan diterima/ditolak kepala desa sana). Tanpa perang penghancur rumah.
+  Provinsi butuh 1 perjanjian; Negara butuh aliansi/damai dua wilayah.
+- **Wilayah Jauh** dibuka bertahap: Desa Awal → Pulau Laras → Dermaga
+  Ekspedisi selatan pulau → laut dalam → **Gurun Pasir Emas** (garam),
+  **Tundra Kristal** (kristal es), **Gunung Berapi** (obsidian), **Laut
+  Dalam** (ikan dalam), plateau **Altar Agung Langit**. Suhu ekstrem terasa
+  di badan (gurun haus, tundra/vulkanik tanpa pakaian cuaca HP turun).
+  Monster jauh (kalajengking/serigala tundra/roh lava/ular laut dalam)
+  bahan 3x. Sumber wilayah dijual di Pasar Ekspedisi.
+- **Altar Agung Langit**: persembahan garam + kristal es + obsidian (semua
+  wilayah) menaikkan blessed sampai Blessed Agung. Ujian Waktu di altar yang
+  sama untuk pemilik Tanda Skill Waktu.
+- **12 ending tercatat** (GDD §19): Greatest of Them All, Blessed Agung,
+  Penjaga Altar Dunia, Peace Treaty, Rumah yang Tenang, Sacrifice,
+  Ditinggal Blessed, Drowned, Lost at Sea, Corrupted Heart, Time Loop,
+  Master of All. Ending personal, dunia & pemukiman tetap berjalan; daftar
+  + syarat tampil di panel Balai Desa/desa, HUD menghitung ending tercapai.
+
 ## Bukti
-- `node test.mjs` → **64 PASS, 0 FAIL** (M1+M2 tetap lulus + M3: dirikan desa,
-  nama kembar ditolak, proyek dari kas, pajak, warga NPC datang & ekonomi kas
-  terisi, tanah+rumah+toko warga, warga belanja di toko pemain, karyawan tetap
-  digaji, cabang guild+asuransi+kirim muatan, naik Kecamatan, save login ulang).
-- Screenshot: `screenshot-m3.png` (Desa Runia jadi Kecamatan, warga+petak+proyek);
-  `screenshot-m2.png` panel Adventurer Guild malam WIB.
+- `node test.mjs` → **143 PASS, 0 FAIL** (M1-M4 tetap lulus + M5: diplomasi
+  dagang/aliansi dua wilayah + antar desa pemain, ending Peace Treaty,
+  proyek tingkat lanjut ditolak sebelum waktunya, satu pemukiman uji naik
+  bertahap Kecamatan→Kabupaten→Kota→Provinsi→Negara, ekspedisi wilayah jauh
+  bertahap, kumpul garam/kristal/obsidian/ikan dalam, persembahan Altar
+  Agung, jual sumber, ending Penjaga Altar Dunia + Rumah yang Tenang, save
+  M5 Negara+ending login ulang).
+- Screenshot: `screenshot-m5.png` (Wilayah Jauh malam WIB: plateau Altar
+  Agung, gurun, tundra, gunung berapi, 60 FPS); `screenshot-m5-altar.png`
+  (Altar Agung Langit + Pasar Ekspedisi); `screenshot-m4.png`,
+  `screenshot-m4-dungeon.png`, `screenshot-m3.png`, `screenshot-m2.png`.
 
 ## Belum / jujur
 - Belum live publik, belum APK. Gate Redmi 13 (FPS/ping/MB-jam 2 akun) butuh
   server publik/APK wrapper — langkah berikut.
 - Panen 45 detik + siklus ekonomi 60 detik (demo slice; balancing final menyusul).
-- Baru 2 slot desa pemain di peta slice; Kabupaten/Kota/Provinsi/Negara, dungeon
-  pertama, 20 elemen penuh, altar per dewa = milestone berikut.
+- Baru 2 slot desa pemain + 1 pulau + 1 wilayah jauh di peta slice (target
+  GDD 30x30 km streaming chunk menyusul). Konvoi dagang berpengawal formal +
+  rombongan pelayaran campuran NPC+pemain baru sebagian (pekerja NPC + party
+  ikut berlayar terpisah). Ending Sacrifice/Drowned/Lost/Corrupted/Time Loop
+  jalurnya ada, belum semua teruji otomatis.
 - Pembagian Khristopher Evan (backend/database/keamanan/frontend) belum audit
-  build ini; relay hasil M2 ke mereka sebelum publik.
-- Berikutnya M4: dungeon pertama + 20 elemen penuh + altar per dewa, wilayah
-  kedua (Kabupaten), server publik/APK wrapper buat gate Redmi 13.
+  build ini; relay hasil M5 ke mereka sebelum publik.
+- Berikutnya M6: polish, balance, moderasi, festival, load test kapasitas,
+  backup-restore + anti-dupe, rilis terbatas bergelombang; server publik/APK
+  wrapper buat gate Redmi 13 tetap langkah sebelum klaim rilis.
