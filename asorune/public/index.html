@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Asorune — Desa Awal (M2)</title>
+<title>Asorune — Pulau Laras & Dungeon (M4)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:#23264a;font-family:ui-rounded,system-ui,sans-serif;overflow:hidden;color:#3b2a2e}
@@ -104,7 +104,7 @@ const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 let W=0,H=0;function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',resize);resize();
 
 // ---- world layout (Desa Awal) ----
-const WORLD={w:1920,h:1440};
+const WORLD={w:2880,h:2880}; // timur desa pemain, selatan laut + Pulau Laras
 const BUILDINGS=[
  {x:760,y:300,w:240,h:150,name:'Penginapan Bulan',roof:'#d9594c',act:'penginapan',label:'🏠 Penginapan'},
  {x:1120,y:300,w:220,h:150,name:'Adventurer Guild',roof:'#4d7fc4',act:'guild',label:'⚔️ Adventurer Guild'},
@@ -115,19 +115,25 @@ const BUILDINGS=[
  {x:880,y:80,w:170,h:110,name:'Altar Dewa',roof:'#ffd66b',act:'altar',label:'✨ Altar Dewa'},
  {x:1500,y:320,w:210,h:140,name:'Klinik Tabib',roof:'#5fa453',act:'klinik',label:'🌿 Klinik Tabib'},
  {x:1500,y:560,w:210,h:140,name:'Papan Lowongan',roof:'#d98a4c',act:'lowongan',label:'📋 Papan Lowongan'},
+ {x:420,y:1900,w:210,h:140,name:'Altar Ombak',roof:'#4f99c7',act:'altarPulau',label:'🌊 Altar Ombak'},
+ {x:760,y:1900,w:400,h:90,name:'Pasar Pulau Laras',roof:'#e0a526',act:'pasarPulau',label:'🧺 Pasar Pulau Laras'},
+ {x:1240,y:1900,w:240,h:150,name:'Penginapan Ombak',roof:'#d9594c',act:'penginapan',label:'🏠 Penginapan Ombak'},
 ];
-const RIVER={x:0,y:980,w:1920,h:150}; const BRIDGE={x:900,w:130};
+const RIVER={x:0,y:980,w:2880,h:150}; const BRIDGE={x:900,w:130};
 const NPCS=[{name:'Bu Sari',role:'Koki',x:900,y:700,c:'#e97d8f',say:'Lapar? Makan di penginapan sana, nak.'},
  {name:'Pak Bram',role:'Pandai Besi',x:1300,y:760,c:'#6a6571',say:'Besi bagus datang dari tambang utara.'},
  {name:'Nia',role:'Pedagang',x:700,y:720,c:'#e0a526',say:'Ikan segar laku 8 koin di pasar!'},
  {name:'Raka',role:'Penjelajah',x:1050,y:520,c:'#5fa453',say:'Sungai di selatan banyak ikan. Coba mancing!'},
- {name:'Mbah Wiryo',role:'Pendeta',x:960,y:240,c:'#fbf1dc',say:'Bawa persembahan ke altar. Dewa melihat ketulusan.'}];
+ {name:'Mbah Wiryo',role:'Pendeta',x:960,y:240,c:'#fbf1dc',say:'Bawa persembahan ke altar. Dewa melihat ketulusan.'},
+ {name:'Kapten Laras',role:'Pelaut',x:1465,y:1740,c:'#4d7fc4',say:'Gua di gunung timur itu dungeon. Jangan masuk sendirian, nak.'},
+ {name:'Sinta',role:'Pedagang',x:900,y:2060,c:'#e0a526',say:'Panen dari Desa Awal mahal di sini. Bawa yang banyak!'},
+ {name:'Dimas',role:'Pemburu',x:2150,y:2300,c:'#5fa453',say:'Serigala Gunung bahannya dua kali lipat. Hati-hati.'}];
 NPCS.forEach(n=>{n.tx=n.x;n.ty=n.y;n.t=Math.random()*4;n.dir='down';n.moving=false});
 // seeded decor
 let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
 const TREES=[],FLOWERS=[],ROCKS=[];
 for(let i=0;i<130;i++){const x=rnd()*1920,y=rnd()*1440;if(y>940&&y<1180)continue;if(BUILDINGS.some(b=>x>b.x-50&&x<b.x+b.w+50&&y>b.y-60&&y<b.y+b.h+40))continue;TREES.push({x,y,s:.8+rnd()*.7})}
-for(let i=0;i<220;i++)FLOWERS.push({x:rnd()*1920,y:rnd()*1440,c:['#f4a4b6','#fff3a6','#fff','#b9a2e3'][i%4]});
+for(let i=0;i<520;i++)FLOWERS.push({x:rnd()*2880,y:rnd()*2880,c:['#f4a4b6','#fff3a6','#fff','#b9a2e3'][i%4]});
 for(let i=0;i<40;i++)ROCKS.push({x:rnd()*1920,y:60+rnd()*260,s:.6+rnd()});
 
 let me=null,others=new Map(),WSTATE=null,keys={},joyVec={x:0,y:0},cam={x:0,y:0},bubbles=new Map(),nearAct=null,started=false;
@@ -164,8 +170,8 @@ function updateHud(){if(!me)return;$('hName').textContent=me.name+(me.blessed?' 
  $('hRole').textContent=ICON[me.role]+' '+me.role;
  $('bHp').style.width=me.hp+'%';$('bLapar').style.width=me.lapar+'%';$('bHaus').style.width=me.haus+'%';$('bNgantuk').style.width=me.ngantuk+'%';
  $('bBersih').style.width=(me.bersih??80)+'%';$('bMana').style.width=(me.mana??100)+'%';
- $('hUang').textContent='🪙 '+me.uang+'  🐟 '+me.ikan+'  🌾 '+me.panen+'  🧪 '+me.bahan+(me.sakit?'  🤒 '+me.sakit:'');
- $('hRole').textContent=ICON[me.role]+' '+me.role+(me.guildAdv?.member?' • Guild '+me.guildAdv.rank:'')+(me.guildMer?.member?' • '+me.guildMer.tingkat:'');}
+ $('hUang').textContent='🪙 '+me.uang+'  🐟 '+me.ikan+'  🌾 '+me.panen+'  🧪 '+me.bahan+(me.bahanLangka?'  💎 '+me.bahanLangka:'')+(me.gelar?'  👑 '+me.gelar:'')+(me.sakit?'  🤒 '+me.sakit:'');
+ $('hRole').textContent=ICON[me.role]+' '+me.role+(me.guildAdv?.member?' • Guild '+me.guildAdv.rank:'')+(me.guildMer?.member?' • '+me.guildMer.tingkat:'')+(me.desa?' • 🏡 '+me.desa.nama+' ('+me.desa.tingkat+')':'')+(me.party?' • 👥 '+me.party.join(', '):'');}
 function updateSkillBtn(){if(me?.skill)$('btnSkill').innerHTML=me.skill.ikon+'<small>'+me.skill.nama.split(' ')[0]+' Lv'+me.skill.lv+'</small>'}
 setInterval(async()=>{if(!started)return;try{const j=await(await fetch('/api/state?id='+me.id)).json();Object.assign(me,j.me);WSTATE=j.state;updateHud();updateSkillBtn();
  if(me.sakit)toast('🤒 Kamu '+me.sakit+'. Berobat ke Klinik Tabib / minum obat');
@@ -225,7 +231,10 @@ function panelGuild(){
   ...qs.map(q=>[`${q.status==='terbuka'?'📌':'🔒'} ${q.judul} — ${q.bayar} koin`,
     q.status==='terbuka'&&!me.questAktif?()=>actPanel('ambilQuest',{target:q.id},panelGuild):()=>toast('Quest sedang diambil / kamu masih punya quest aktif'),
     'Dari '+q.dari+' • bayaran escrow guild']),
-  ...(me.questAktif?[['✅ Serahkan quest aktif',()=>actPanel('selesaiQuest',{},panelGuild)]]:[])])}
+  ...(me.questAktif?[['✅ Serahkan quest aktif',()=>actPanel('selesaiQuest',{},panelGuild)]]:[]),
+  ['👥 Party guild (2-4) buat dungeon',()=>panelParty(),me.party?'Party: '+me.party.join(', '):'Undang pemain beda role'],
+  ['🌍 Quest Dunia: '+(WSTATE?.questDunia?.judul||''),()=>toast('Progres bersama '+(WSTATE?.questDunia?.progres||0)+'/'+(WSTATE?.questDunia?.target||0)+' monster. Semua kontributor dapat 50 koin!'),
+   'Progres '+(WSTATE?.questDunia?.progres||0)+'/'+(WSTATE?.questDunia?.target||0)+' • siklus '+(WSTATE?.questDunia?.siklus||1)]]) }
 function panelMerchant(){
  const os=(WSTATE?.orders||[]);
  openPanel('🪙 Merchant Guild',
@@ -235,16 +244,20 @@ function panelMerchant(){
     o.status==='terbuka'&&!me.orderAktif?()=>actPanel('ambilOrder',{target:o.id},panelMerchant):()=>toast('Pesanan diambil orang / selesaikan pesanan aktifmu'),
     'Bayaran escrow, aman dari tipu']),
   ...(me.orderAktif?[['🚚 Antar pesanan aktif',()=>actPanel('antarOrder',{},panelMerchant)]]:[]),
+  ['📈 Kabar harga antar-kota',()=>{const a=WSTATE?.kabarHarga?.awal,h=WSTATE?.kabarHarga?.pulau;
+     toast('Desa Awal ikan '+a?.ikan+' panen '+a?.panen+' • Pulau Laras ikan '+h?.ikan+' panen '+h?.panen)},
+   'Pesanan antar-pulau bayarannya lebih besar'],
   ['🏬 Titip semua ikan ke gudang',()=>actPanel('titipGudang',{},panelMerchant)],
   ['🏬 Ambil ikan dari gudang',()=>actPanel('ambilGudang',{},panelMerchant)]])}
 function panelPasar(){
  const m=WSTATE?.musim;
- openPanel('🧺 Pasar Desa',`Musim ${m?m.ikon+' '+m.nama:''} — toko bibit hanya jual <b>${m?m.bibit:''}</b>.<br>Bibit musim lain? Cari pemain yang menyimpannya.`,
- [['🐟 Jual ikan (8/ekor)',()=>actPanel('jualIkan',{},panelPasar),'Punya '+me.ikan],
-  ['🌾 Jual hasil panen (14/butir)',()=>actPanel('jualPanen',{},panelPasar),'Punya '+me.panen],
+ openPanel('🧺 Pasar Desa',`Musim ${m?m.ikon+' '+m.nama:''} — harga berubah per musim: ikan <b>${m?m.hargaIkan:8}</b>/ekor, panen <b>${m?m.hargaPanen:14}</b>/butir.<br>Toko bibit hanya jual <b>${m?m.bibit:''}</b>. Bibit musim lain? Cari pemain yang menyimpannya.`,
+ [['🐟 Jual ikan ('+(m?m.hargaIkan:8)+'/ekor)',()=>actPanel('jualIkan',{},panelPasar),'Punya '+me.ikan],
+  ['🌾 Jual hasil panen ('+(m?m.hargaPanen:14)+'/butir)',()=>actPanel('jualPanen',{},panelPasar),'Punya '+me.panen],
   ['🧪 Jual bahan monster (20/butir)',()=>actPanel('jualBahan',{},panelPasar),'Punya '+me.bahan],
   ['🌱 Beli '+(m?m.bibit:'bibit')+' (6 koin)',()=>actPanel('beliBibit',{},panelPasar),'Bibit punya '+me.bibit+' • tanam di ladang barat'],
-  ['🧥 Beli pakaian cuaca (60 koin)',()=>actPanel('beliPakaian',{},panelPasar),me.pakaian?'Sudah punya':'Hujan & dingin lebih aman']])}
+  ['🧥 Beli pakaian cuaca (60 koin)',()=>actPanel('beliPakaian',{},panelPasar),me.pakaian?'Sudah punya':'Hujan & dingin lebih aman'],
+  ['🌱 Bibit pemain lintas musim',()=>panelBibitPemain(),'Bibit musim lain dari pemain penyimpan']])}
 function panelKlinik(){openPanel('🌿 Klinik Tabib',
  me.sakit?`🤒 Kamu sakit: <b>${me.sakit}</b>`:'Kamu sehat. Jaga makan, tidur, kebersihan.',
  [['🩺 Berobat (40 koin)',()=>actPanel('berobat',{},panelKlinik)],
@@ -267,7 +280,8 @@ function panelBalai(){openPanel('🏛️ Balai Desa',
  'Desa Awal hidup dari warganya. Punya rumah = tidur gratis, langkah pertama jadi warga tetap.',
  [...(!me.rumah?[['🏠 Beli rumah pertama (180 koin)',()=>actPanel('beliRumah',{},panelBalai),'Tanah di selatan desa, rumahmu sendiri']]:
    [['🏠 Rumahmu sudah berdiri di selatan desa',()=>toast('Pulang dan tidur gratis di rumahmu')]]),
-  ['📜 Tentang desa',()=>toast('Desa bisa naik jadi Kecamatan, Kabupaten, Kota, Provinsi, Negara (M3+)')]])}
+  ['🏡 Dirikan desa pemain (timur)',()=>toast('Jalan ke timur lewat jalan tanah: lahan Desa Pemain. Dirikan desamu, warga NPC pindah datang!')],
+  ['📜 Naik tingkat pemukiman',()=>toast('Desa → Kecamatan → Kabupaten → Kota → Provinsi → Negara. Syarat: warga, proyek, ekonomi, layanan.')]])}
 function panelToko(s){
  const milikku=s.owner===me.id;
  openPanel('🏪 Toko '+(s.ownerName?'milik '+s.ownerName:'kosong'),
@@ -303,11 +317,124 @@ function editorInterior(s){
  $('panel').style.display='flex';gambar();
 }
 
+// ---- panel M4 pulau, elemen, party, dungeon ----
+function panelDermaga(kePulau){
+ openPanel(kePulau?'⚓ Dermaga Desa Awal':'⚓ Pelabuhan Pulau Laras',
+  kePulau?'Kapal dagang menyeberang ke <b>Pulau Laras</b>: pantai, danau, rawa, gunung, Gua Dungeon, Altar Ombak, pasar dengan harga beda.'+
+   '<br>Kabar harga: panen di pulau <b>'+(WSTATE?.kabarHarga?.pulau.panen??'-')+'</b>/butir, di sini <b>'+(WSTATE?.kabarHarga?.awal.panen??'-')+'</b>. Pedagang pintar bawa muatan!'
+   :'Kapal kembali ke Desa Awal. Ikan murah di sini, panen mahal — bawa muatan pulang-pergi.',
+  [[kePulau?'⛵ Berlayar ke Pulau Laras':'⛵ Berlayar pulang ke Desa Awal',
+    ()=>actPanel('berlayar',{tujuan:kePulau?'pulau':'awal'}),me.kapal?'Kapal sendiri: gratis':'Tiket kapal dagang 25 koin'],
+   ...(!me.kapal?[['⛵ Beli kapal sendiri (500 koin)',()=>actPanel('beliKapal',{},()=>panelDermaga(kePulau)),'Berlayar gratis selamanya']]:[])])}
+function panelPasarPulau(){
+ const h=WSTATE?.kabarHarga?.pulau,a=WSTATE?.kabarHarga?.awal;
+ openPanel('🧺 Pasar Pulau Laras',
+  `Harga pulau: ikan <b>${h?.ikan}</b>, panen <b>${h?.panen}</b>, bahan <b>${h?.bahan}</b>.<br>Di Desa Awal: ikan ${a?.ikan}, panen ${a?.panen}, bahan ${a?.bahan}. Selisih harga = untung pedagang antar-pulau.`,
+  [['🐟 Jual ikan ('+h?.ikan+'/ekor)',()=>actPanel('jualIkan',{},panelPasarPulau),'Punya '+me.ikan],
+   ['🌾 Jual panen ('+h?.panen+'/butir, langka di pulau!)',()=>actPanel('jualPanen',{},panelPasarPulau),'Punya '+me.panen],
+   ['🧪 Jual bahan + bahan langka',()=>actPanel('jualBahan',{},panelPasarPulau),'Bahan '+me.bahan+' • langka '+(me.bahanLangka||0)],
+   ['🌱 Toko bibit pemain lintas musim',()=>panelBibitPemain()]])}
+function panelBibitPemain(){
+ const ls=WSTATE?.bibitListings||[];
+ openPanel('🌱 Bibit Pemain Lintas Musim',
+  'Toko bibit NPC hanya jual bibit musim berjalan. Bibit musim lain dicari dari pemain yang menyimpannya — pasar hidup!',
+  [['➕ Pajang 1 bibitku (harga 15 koin)',()=>actPanel('jualBibit',{harga:15},panelBibitPemain),'Bibit punya '+me.bibit],
+   ...ls.map(l=>[`🌱 ${l.bibit} (musim ${l.musim}) — ${l.harga} koin`,
+     l.seller===me.id?()=>toast('Listing milikmu sendiri'):()=>actPanel('beliBibitPemain',{target:l.id},panelBibitPemain),
+     'Dari '+l.sellerName])])}
+function panelBengkel(){
+ const els=WSTATE?.elemen||[];
+ openPanel('⚒️ Bengkel Pak Bram — 20 Elemen',
+  `Tanda Skill aktif: <b>${me.skill.ikon} ${me.skill.nama}</b> (${me.skill.elemen} Lv${me.skill.lv})`+
+  (me.perkakas?`<br>Perkakas: <b>${me.perkakas.nama}</b> (+6 damage)`:'')+
+  (me.gelar?`<br>👑 Gelar: <b>${me.gelar}</b>`:'')+
+  '<br>Belajar elemen lain: 15 koin + 1 bahan monster. Kuasai 12 elemen = <b>Archmage</b>. Petani pun bisa sihir pedang!',
+  els.map(e=>{
+   const punya=e.nama===me.skill.elemen&&!me.skillAktif||me.marks?.includes(e.nama);
+   const aktif=me.skill.elemen===e.nama;
+   return [`${e.ikon} ${e.nama}: ${e.skill}${aktif?' ✅ aktif':punya?' (pakai)':' (belajar 15+1 bahan)'}`,
+    aktif?()=>toast('Sudah jadi Tanda Skill aktifmu')
+      :punya?()=>actPanel('gantiSkill',{elemen:e.nama},panelBengkel)
+      :()=>actPanel('belajarSkill',{elemen:e.nama},panelBengkel),
+    'Perkakas '+e.perkakas+' • '+e.ramuan];
+  }).concat([
+   ['⚒️ Tempa perkakas elemen aktif (30 koin + 2 bahan)',()=>actPanel('craftPerkakas',{elemen:me.skill.elemen},panelBengkel)],
+   ['🧪 Buat ramuan elemen aktif (1 panen/ikan)',()=>actPanel('buatRamuan',{elemen:me.skill.elemen},panelBengkel)],
+   ...Object.entries(me.ramuan||{}).filter(([,n])=>n>0).map(([nama,n])=>
+     ['🧪 Minum ramuan '+nama+' ('+n+')',()=>actPanel('minumRamuan',{elemen:nama},panelBengkel),'HP +30, mana +45'])]) )}
+function panelParty(){
+ openPanel('👥 Party Guild (2-4 orang)',
+  (me.party?'Party kamu: <b>'+me.party.join(', ')+'</b>':'Belum punya party. Dungeon butuh party beda role: penyerang, penyembuh Tabib, pengumpul.')+
+  (me.undanganParty?'<br>📩 Undangan dari <b>'+me.undanganParty.dari+'</b>!':''),
+  [...(me.undanganParty?[['✅ Terima undangan party '+me.undanganParty.dari,()=>actPanel('terimaParty',{},panelParty)]]:[]),
+   ['➕ Undang pemain ke party',()=>{
+      openPanel('👥 Undang Party','<input id="pn" placeholder="Nama pemain persis">',
+      [['Kirim undangan',()=>actPanel('undangParty',{nama:$('pn').value},panelParty)]])}],
+   ...(me.party?[['👋 Keluar party',()=>actPanel('keluarParty',{},panelParty)]]:[])])}
+function panelDungeon(){
+ const d=WSTATE?.dungeon;
+ openPanel('🕳️ Gua Laras — Dungeon Pertama',
+  'Tiga gelombang: Kelelawar Gua, lalu <b>👑 Penjaga Gua Laras</b> (boss). Hadiah tiap anggota: 90 koin + 1 bahan langka.'+
+  '<br>'+(d?'Sedang dijalani: '+d.members.join(', ')+' (gelombang '+d.wave+')':'Party 2-4 beda role jauh lebih aman daripada solo.'),
+  [['🕳️ Masuk dungeon'+(me.party?' bersama party ('+me.party.length+' orang)':' (solo — berat!)'),
+    ()=>actPanel('masukDungeon')],
+   ['🚪 Keluar dungeon',()=>actPanel('keluarDungeon')]])}
+
+// ---- panel M3 desa pemain ----
+const PROYEK_UI={sumur:['🪣 Sumur & air bersih',30],lampu:['🏮 Lampu jalan',30],jalan:['🛤️ Jalan batu',40],pos:['🛡️ Pos penjaga',40],pasar:['🧺 Pasar tetap',50],gudang:['🏬 Cabang Merchant Guild + gudang',60],sekolah:['🏫 Sekolah dasar (Kecamatan)',120],tabib:['🌿 Tabib tetap (Kecamatan)',150],gudangBesar:['🏭 Gudang besar (Kecamatan)',200]};
+const desaKini=id=>(WSTATE?.settlements||[]).find(d=>d.id===id);
+function panelLahan(){
+ openPanel('🌱 Lahan Desa Pemain',
+  'Tanah kosong di timur Desa Awal. Dirikan desamu sendiri: kamu kepala desa, atur pajak, bangun proyek umum, warga NPC pindah datang dan ekonomi berputar.<br>Biaya mendirikan <b>150 koin</b> (jadi kas awal desa).',
+  [['🏡 Dirikan desa saya (150 koin)',()=>{
+     openPanel('🏡 Nama Desamu','<input id="dn" maxlength="28" placeholder="mis. Desa Runia">',
+     [['Dirikan sekarang',()=>actPanel('dirikanDesa',{nama:$('dn').value},()=>{const d=desaKini(me.desaId);if(d)panelDesa(d)})]])}]]) }
+function panelDesa(d0){
+ const d=desaKini(d0.id)||d0, milikku=d.founder===me.id;
+ const proyekBtns=Object.entries(PROYEK_UI).map(([k,[label,biaya]])=>
+  [d.proyek[k]?'✅ '+label:'🏗️ Bangun '+label+' ('+biaya+' kas)',
+   milikku&&!d.proyek[k]?()=>actPanel('proyekUmum',{jenis:k},()=>panelDesa(d)):()=>toast(d.proyek[k]?'Sudah dibangun':'Hanya kepala desa yang membangun proyek')]);
+ const karyawan=d.warga.filter(w=>w.employer===me.id);
+ openPanel('🏛️ '+d.nama+' — '+d.tingkat,
+  `Kepala desa: <b>${d.founderName}</b> • Warga: <b>${d.warga.length}</b> • Kas: <b>${d.kas} koin</b> • Pajak: <b>${d.pajak}%</b><br>`+
+  (d.warga.length?d.warga.map(w=>`${w.nama} (${w.role}, ${w.kerja})`).join(' • '):'Belum ada warga. Bangun sumur/pasar/pos/lampu biar warga pindah datang.')+
+  (d.tingkat==='Desa'?'<br>Naik <b>Kecamatan</b>: warga 6+, proyek 4+ termasuk pasar & pos, kas 30+.':'<br>✅ Kecamatan: kantor kecamatan, patroli, tabib tetap terbuka.'),
+  [...(milikku?[
+    ...proyekBtns,
+    ['🧾 Atur pajak (sekarang '+d.pajak+'%)',()=>{
+       const next=[0,5,10,15,20].find(v=>v>d.pajak)??0;
+       actPanel('aturPajak',{persen:next},()=>panelDesa(d))},'Ketuk untuk ganti 0/5/10/15/20% • di atas 15% warga pindah'],
+    ['🧑‍🌾 Rekrut karyawan penjaga (5/siklus)',()=>actPanel('rekrutKaryawan',{jenis:'penjaga',tarif:5},()=>panelDesa(d)),'Dari warga bebas desamu'],
+    ['🧑‍🌾 Rekrut karyawan ladang (5/siklus)',()=>actPanel('rekrutKaryawan',{jenis:'ladang',tarif:5},()=>panelDesa(d)),'Memanen untukmu'],
+    ['🧑‍🌾 Rekrut karyawan toko (5/siklus)',()=>actPanel('rekrutKaryawan',{jenis:'toko',tarif:5},()=>panelDesa(d)),'Menjual rak tokomu ke warga'],
+    ...karyawan.map(w=>['👋 Berhentikan karyawan '+w.nama,()=>actPanel('pecatKaryawan',{nama:w.nama},()=>panelDesa(d))]),
+    ...(d.proyek.gudang?[
+      ['🛡️ Beli asuransi muatan (nilai 100, premi 10)',()=>actPanel('beliAsuransi',{nilai:100},()=>panelDesa(d)),me.asuransi?'Asuransi aktif: '+me.asuransi.nilai:'Cabang Merchant Guild'],
+      ['🚚 Kirim muatan ikan ke Desa Awal',()=>actPanel('kirimMuatan',{barang:'ikan',jumlah:me.ikan},()=>panelDesa(d)),'Risiko bandit di jalan — asuransi mengganti']]:[]),
+    ...(d.tingkat==='Desa'?[['🎉 Naik tingkat jadi Kecamatan',()=>actPanel('naikTingkat',{},()=>panelDesa(d))]]:[]),
+   ]:[['🏡 Tentang desa ini',()=>toast(d.nama+' dipimpin '+d.founderName+'. Beli tanah di petak kosong untuk jadi warga.')]]),
+   ['📜 Lihat petak tanah warga',()=>panelTanah(d)]]) }
+function panelTanah(d0){
+ const d=desaKini(d0.id)||d0;
+ openPanel('📜 Tanah Warga '+d.nama,'Petak kosong bisa dibeli <b>60 koin</b> (masuk kas desa), lalu bangun rumah <b>80 koin</b>. Warga NPC menempati petak lain dan membayar sewa+pajak.',
+  d.plots.map(pl=>{
+   if(pl.owner===me.id&&pl.jenis==='toko')return['🏪 Tokoku di '+d.nama,()=>toast('Warga belanja makan di tokomu'),'Petak '+pl.id];
+   if(pl.owner===me.id&&pl.jenis!=='rumah')return['🏠 Bangun rumah (80) / 🏪 toko (50) di tanahku',()=>{
+      openPanel('🏗️ Bangun di Tanahku','Rumah = warga tetap. Toko = warga belanja makan di tokomu.',
+      [['🏠 Bangun rumah (80 koin)',()=>actPanel('bangunRumahTanah',{desa:d.id,plot:pl.id},()=>panelTanah(d))],
+       ['🏪 Bangun toko (50 koin)',()=>actPanel('bangunTokoTanah',{desa:d.id,plot:pl.id},()=>panelTanah(d))]])},'Petak '+pl.id];
+   if(pl.owner===me.id)return['🏠 Rumahku di '+d.nama,()=>toast('Kamu warga tetap '+d.nama),'Petak '+pl.id];
+   if(pl.warga)return['🏠 Rumah warga '+pl.warga,()=>toast(pl.warga+' tinggal dan bekerja di '+d.nama),'Petak '+pl.id];
+   if(pl.owner)return['📜 Tanah '+pl.ownerName,()=>toast('Sudah milik pemain lain'),'Petak '+pl.id];
+   return['📜 Beli petak '+pl.id+' (60 koin)',()=>actPanel('beliTanah',{desa:d.id,plot:pl.id},()=>panelTanah(d)),'Jadi warga '+d.nama];
+  })) }
 function interact(){
  if(!nearAct)return;
  const a=nearAct;
  if(a.type==='npc')return toast(a.npc.name+': "'+a.npc.say+'"');
  if(a.type==='toko')return panelToko(a.shop);
+ if(a.type==='lahan')return panelLahan();
+ if(a.type==='desa')return panelDesa(a.desa);
  if(a.act==='penginapan')return panelPenginapan();
  if(a.act==='guild')return panelGuild();
  if(a.act==='merchant')return panelMerchant();
@@ -316,7 +443,12 @@ function interact(){
  if(a.act==='lowongan')return panelLowongan();
  if(a.act==='balai')return panelBalai();
  if(a.act==='altar')return doAction('persembahan');
- if(a.act==='bengkel')return toast('⚒️ Bengkel Pak Bram: bahan monster laku di pasar. Tempa perkakas elemen menyusul.');
+ if(a.act==='altarPulau')return doAction('persembahanPulau');
+ if(a.act==='pasarPulau')return panelPasarPulau();
+ if(a.act==='dermaga')return panelDermaga(true);
+ if(a.act==='pelabuhan')return panelDermaga(false);
+ if(a.act==='dungeon')return panelDungeon();
+ if(a.act==='bengkel')return panelBengkel();
  if(a.act==='ladang')return doAction(me.tanaman?'panen':'tanam');
  if(a.act==='sungai')return doAction(keys['shift']?'menjala':'mancing');
 }
@@ -325,9 +457,17 @@ function findNear(){
  for(const n of NPCS)if(Math.hypot(me.x-n.x,me.y-n.y)<64)return{type:'npc',npc:n,label:'💬 Ngobrol: '+n.name};
  for(const b of BUILDINGS){const cx=b.x+b.w/2,cy=b.y+b.h+26;
   if(Math.abs(me.x-cx)<b.w/2+30&&Math.abs(me.y-cy)<70)
-   return{act:b.act,label:{penginapan:me.lapar<70?'🍗 Makan (15 koin)':'🛏️ Tidur (20 koin)',pasar:'🐟 Jual ikan (8/ekor)',altar:'✨ Persembahan 1 ikan',guild:'⚔️ Adventurer Guild',merchant:'🪙 Merchant Guild',bengkel:'⚒️ Bengkel',balai:'🏛️ Balai Desa',klinik:'🌿 Klinik Tabib',lowongan:'📋 Papan Lowongan'}[b.act]}}
+   return{act:b.act,label:{penginapan:me.lapar<70?'🍗 Makan (15 koin)':'🛏️ Tidur (20 koin)',pasar:'🧺 Pasar Desa',altar:'✨ Persembahan 1 ikan',guild:'⚔️ Adventurer Guild',merchant:'🪙 Merchant Guild',bengkel:'⚒️ Bengkel 20 Elemen',balai:'🏛️ Balai Desa',klinik:'🌿 Klinik Tabib',lowongan:'📋 Papan Lowongan',altarPulau:'🌊 Persembahan Altar Ombak',pasarPulau:'🧺 Pasar Pulau Laras'}[b.act]}}
  for(const sh of (WSTATE?.shops||[]))if(Math.abs(me.x-(sh.x+70))<110&&Math.abs(me.y-(sh.y+120))<80)
   return{type:'toko',shop:sh,label:'🏪 Toko '+(sh.ownerName?sh.ownerName:'kosong — sewa!')};
+ for(const d of (WSTATE?.settlements||[]))if(Math.abs(me.x-d.x)<170&&Math.abs(me.y-(d.y+110))<110)
+  return{type:'desa',desa:d,label:'🏛️ '+d.nama+' ('+d.tingkat+', warga '+d.warga.length+')'};
+ if((WSTATE?.settlements||[]).length<(WSTATE?.lahanDesa||[]).length)
+  for(const l of (WSTATE?.lahanDesa||[]))if(!(WSTATE.settlements||[]).some(d=>d.x===l.x&&d.y===l.y)&&Math.abs(me.x-l.x)<220&&Math.abs(me.y-l.y)<220)
+   return{type:'lahan',label:'🌱 Lahan Desa Pemain — dirikan desamu'};
+ if(Math.hypot(me.x-1465,me.y-1280)<150)return{act:'dermaga',label:'⛵ Berlayar ke Pulau Laras'};
+ if(Math.hypot(me.x-1465,me.y-1660)<150)return{act:'pelabuhan',label:'⛵ Berlayar pulang ke Desa Awal'};
+ if(Math.hypot(me.x-2400,me.y-2240)<190)return{act:'dungeon',label:'🕳️ Gua Laras — Dungeon (party!)'};
  if(me.x>120&&me.x<480&&me.y>790&&me.y<1010)return{act:'ladang',label:me.tanaman?'🌾 Panen '+me.tanaman.nama:'🌱 Tanam bibit musim ini'};
  if(me.y>920&&me.y<1010)return{act:'sungai',label:'🎣 Mancing (Shift+E: menjala)'};
  return null;
@@ -335,7 +475,10 @@ function findNear(){
 function solid(x,y){
  if(x<26||y<26||x>WORLD.w-26||y>WORLD.h-26)return true;
  for(const b of BUILDINGS)if(x>b.x-8&&x<b.x+b.w+8&&y>b.y+34&&y<b.y+b.h+8)return true;
+ for(const d of (WSTATE?.settlements||[]))if(x>d.x-118&&x<d.x+118&&y>d.y-40&&y<d.y+83)return true;
  if(y>RIVER.y&&y<RIVER.y+RIVER.h&&!(x>BRIDGE.x&&x<BRIDGE.x+BRIDGE.w))return true;
+ if(y>1320&&y<1580)return true; // laut: menyeberang pakai kapal dari dermaga
+ if(((x-700)/330)**2+((y-2380)/170)**2<1)return true; // danau pulau
  return false;
 }
 // ---- render (pixel-art prosedural, palet Hearthlight MIT) ----
@@ -385,6 +528,11 @@ function frame(nowMs){
    if(nowMs-moveSend>120){moveSend=nowMs;api('/api/move',{id:me.id,x:me.x,y:me.y,dir:me.dir,moving:true}).catch(()=>{})}
   } else if(nowMs-moveSend>900){moveSend=nowMs;api('/api/move',{id:me.id,x:me.x,y:me.y,dir:me.dir,moving:false}).catch(()=>{})}
   cam.x+=((me.x-W/2)-cam.x)*.12;cam.y+=((me.y-H/2)-cam.y)*.12;
+  const camMode=new URLSearchParams(location.search).get('cam');
+  if(camMode==='desa'&&WSTATE?.settlements?.[0]){
+   const d=WSTATE.settlements[0];cam.x=d.x-W/2;cam.y=d.y+180-H/2}
+  if(camMode==='pulau'){cam.x=960-W/2;cam.y=2050-H/2}
+  if(camMode==='dungeon'){cam.x=2400-W/2;cam.y=1930-H/2}
   nearAct=findNear();
   const pr=$('prompt');
   if(nearAct){pr.textContent='[E] '+nearAct.label;pr.style.display='block'}else pr.style.display='none';
@@ -401,17 +549,48 @@ function frame(nowMs){
  for(const r of ROCKS){px(r.x,r.y,26*r.s,16*r.s,'#8a858e');px(r.x+4,r.y-6*r.s,16*r.s,10*r.s,'#aaa5aa')}
  // jalan tanah
  px(880,180,160,820,'#c09a6c');px(360,700,1240,74,'#c09a6c');px(880,700,160,280,'#d2b07f');
+ px(1600,700,1280,74,'#c09a6c'); // jalan timur ke lahan desa pemain
+ ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillStyle='#3b2a2e';
+ ctx.fillText('➡️ Lahan Desa Pemain',1850,690);
  for(const f of FLOWERS)if(f.x>cam.x-20&&f.x<cam.x+W+20&&f.y>cam.y-20&&f.y<cam.y+H+20)px(f.x,f.y,5,5,f.c);
  // sungai
- px(RIVER.x,RIVER.y,RIVER.w,RIVER.h,'#3a7cae');px(0,RIVER.y,1920,10,'#79bddc');
- for(let i=0;i<46;i++){const wx=(i*173+t*36)%1920;px(wx,RIVER.y+24+(i*37)%110,34,4,'#79bddc88')}
- px(0,RIVER.y-14,1920,14,'#e9cf9b');px(0,RIVER.y+RIVER.h,1920,14,'#e9cf9b');
+ px(RIVER.x,RIVER.y,RIVER.w,RIVER.h,'#3a7cae');px(0,RIVER.y,2880,10,'#79bddc');
+ for(let i=0;i<70;i++){const wx=(i*173+t*36)%2880;px(wx,RIVER.y+24+(i*37)%110,34,4,'#79bddc88')}
+ px(0,RIVER.y-14,2880,14,'#e9cf9b');px(0,RIVER.y+RIVER.h,2880,14,'#e9cf9b');
  // jembatan + dermaga
  px(BRIDGE.x,RIVER.y-20,BRIDGE.w,RIVER.h+40,'#b07b50');
  for(let i=0;i<9;i++)px(BRIDGE.x,RIVER.y-14+i*20,BRIDGE.w,4,'#8e5d3e');
  px(1450,RIVER.y+RIVER.h,26,120,'#8e5d3e');px(1400,RIVER.y+RIVER.h+96,130,22,'#b07b50');
  ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.fillStyle='#3b2a2e';
  ctx.fillText('🌉 Jembatan',BRIDGE.x+65,RIVER.y-28);ctx.fillText('⚓ Dermaga',1465,RIVER.y+RIVER.h+140);
+ // laut + Pulau Laras (M4): pantai, danau, rawa, gunung, gua dungeon
+ px(0,1320,2880,260,'#2f6d9e');px(0,1320,2880,12,'#79bddc');
+ for(let i=0;i<90;i++){const wx=(i*197+t*44)%2880;px(wx,1350+(i*53)%200,42,5,'#79bddc88')}
+ px(0,1568,2880,44,'#e9cf9b'); // pantai pasir
+ ctx.font='bold 17px system-ui';ctx.textAlign='center';ctx.fillStyle='#3b2a2e';
+ ctx.fillText('🌊 Laut — berlayar dari dermaga',960,1460);
+ ctx.fillText('🏝️ Pulau Laras',960,1640);
+ px(1420,1580,90,150,'#8e5d3e');px(1360,1580,210,24,'#b07b50');
+ ctx.fillText('⚓ Pelabuhan Pulau Laras',1465,1760);
+ // danau
+ ctx.fillStyle='#3a7cae';ctx.beginPath();ctx.ellipse(700,2380,330,170,0,0,7);ctx.fill();
+ ctx.fillStyle='#79bddc';ctx.beginPath();ctx.ellipse(640,2340,180,70,0,0,7);ctx.fill();
+ ctx.fillStyle='#3b2a2e';ctx.fillText('💧 Danau Laras',700,2390);
+ // rawa
+ px(120,2540,640,300,'#4a7d5a');
+ for(let i=0;i<46;i++)px(150+(i*131)%580,2570+(i*67)%240,54,16,'#3a6d8e88');
+ ctx.fillStyle='#3b2a2e';ctx.fillText('🐸 Rawa Kepiting',440,2530);
+ // gunung + gua dungeon (arena di dalam)
+ ctx.fillStyle='#8a858e';ctx.beginPath();ctx.moveTo(1980,2220);ctx.lineTo(2400,1620);ctx.lineTo(2820,2220);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#aaa5aa';ctx.beginPath();ctx.moveTo(2400,1620);ctx.lineTo(2820,2220);ctx.lineTo(2400,2220);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#fbf1dc';ctx.beginPath();ctx.moveTo(2300,1760);ctx.lineTo(2400,1620);ctx.lineTo(2500,1760);ctx.lineTo(2440,1730);ctx.lineTo(2400,1770);ctx.lineTo(2360,1730);ctx.closePath();ctx.fill();
+ px(2080,1760,640,330,'#2c2438'); // lantai gua dungeon
+ px(2080,1760,640,14,'#4a3d5e');
+ ctx.font='bold 16px system-ui';ctx.fillStyle='#ffd66b';
+ ctx.fillText('🕳️ Gua Laras — Dungeon',2400,1800);
+ ctx.fillStyle='#3b2a2e';ctx.font='bold 17px system-ui';
+ ctx.fillText('⛰️ Gunung Laras',2400,2280);
+ ctx.fillText('🕳️ Mulut Gua (masuk dungeon di sini)',2400,2330);
  // ladang
  for(let i=0;i<6;i++)px(150,820+i*26,300,18,i%2?'#744d36':'#5e3d2c');
  for(let i=0;i<70;i++)px(160+(i*41)%280,826+(i*29)%140,5,9,'#7fbf5a');
@@ -420,6 +599,29 @@ function frame(nowMs){
  for(const sh of (WSTATE?.shops||[]))drawBuilding({x:sh.x,y:sh.y,w:140,h:105,roof:sh.owner?'#5fa453':'#b9a2e3',label:'🏪 '+(sh.ownerName||'Toko Disewakan')},t);
  for(const hid in (WSTATE?.houses||{})){const hs=WSTATE.houses[hid];
   drawBuilding({x:hs.x,y:hs.y,w:150,h:110,roof:'#d9594c',label:'🏠 '+hs.ownerName},t)}
+ // M3: lahan kosong + desa pemain + petak + proyek
+ for(const l of (WSTATE?.lahanDesa||[]))if(!(WSTATE.settlements||[]).some(d=>d.x===l.x&&d.y===l.y)){
+  ctx.strokeStyle='#fbf1dc';ctx.lineWidth=4;ctx.setLineDash([14,10]);ctx.strokeRect(l.x-330,l.y-110,660,560);ctx.setLineDash([]);
+  ctx.font='bold 19px system-ui';ctx.textAlign='center';ctx.fillStyle='#3b2a2e';
+  ctx.fillText('🌱 Lahan Desa Pemain',l.x,l.y-130);
+  ctx.font='bold 14px system-ui';ctx.fillText('Dirikan desamu di sini (150 koin)',l.x,l.y-106)}
+ for(const d of (WSTATE?.settlements||[])){
+  if(d.proyek.jalan)px(d.x-340,d.y+140,680,26,'#9a958e');
+  for(const pl of d.plots){
+   px(pl.x,pl.y,150,95,pl.jenis==='kosong'?'#a8d18a':'#c9e3ae');
+   ctx.strokeStyle='#6b4330';ctx.lineWidth=2;ctx.strokeRect(pl.x,pl.y,150,95);
+   if(pl.jenis==='rumah'||pl.jenis==='rumah-warga'||pl.jenis==='toko')
+    drawBuilding({x:pl.x+12,y:pl.y-18,w:126,h:92,roof:pl.jenis==='toko'?'#e0a526':pl.warga?'#5fa453':'#d9594c',
+      label:(pl.jenis==='toko'?'🏪 ':'🏠 ')+(pl.warga||pl.ownerName)},t);
+   else{ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillStyle='#3b2a2e';
+    ctx.fillText(pl.owner?'📜 '+pl.ownerName:'📜 Tanah kosong 60',pl.x+75,pl.y+52)}}
+  drawBuilding({x:d.x-110,y:d.y-75,w:220,h:150,roof:d.tingkat==='Kecamatan'?'#8a64b8':'#d98a4c',label:'🏛️ '+d.nama+' • '+d.tingkat},t);
+  const ikonProyek={sumur:'🪣',lampu:'🏮',jalan:'🛤️',pos:'🛡️',pasar:'🧺',gudang:'🏬',sekolah:'🏫',tabib:'🌿',gudangBesar:'🏭'};
+  Object.entries(d.proyek).forEach(([k,v],i)=>{if(v){ctx.font='26px sans-serif';ctx.textAlign='center';
+   ctx.fillText(ikonProyek[k],d.x-150+i*60,d.y+128)}});
+  ctx.font='bold 13px system-ui';ctx.fillStyle='#3b2a2e';
+  ctx.fillText('Warga '+d.warga.length+' • Kas '+d.kas+' • Pajak '+d.pajak+'%',d.x,d.y+152);
+ }
  // pohon (diurut y)
  const ents=[];
  TREES.forEach(tr=>ents.push({y:tr.y,f:()=>{px(tr.x-4*tr.s,tr.y,8*tr.s,22*tr.s,'#6b4330');
@@ -430,17 +632,22 @@ function frame(nowMs){
    const dx=n.tx-n.x,dy=n.ty-n.y,d=Math.hypot(dx,dy);n.moving=d>8;
    if(n.moving){n.x+=dx/d*46*dt;n.y+=dy/d*46*dt;n.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up')}
    ents.push({y:n.y,f:()=>drawChar(n.x,n.y,n.c,n.dir,n.moving,t,n.name,n.role,0)})});
+ for(const d of (WSTATE?.settlements||[]))d.warga.forEach((w,i)=>{
+   const wx=d.x+Math.sin(t*.13+i*1.7)*250, wy=d.y+210+((i*67)%300)+Math.cos(t*.11+i)*24;
+   ents.push({y:wy,f:()=>drawChar(wx,wy,['#e97d8f','#5fa453','#e0a526','#4d7fc4'][i%4],'down',true,t,w.nama,w.role+(w.kerja.startsWith('karyawan')?' • karyawan':''),0)})});
  others.forEach(p=>{ents.push({y:p.y,f:()=>drawChar(p.x,p.y,p.color,p.dir,p.moving,t,p.name,p.role,p.blessed)});
    if(p.pekerja)ents.push({y:p.y+4,f:()=>drawChar(p.x-34,p.y+10,'#d98a4c','down',p.moving,t,p.pekerja,'Pekerja',0)})});
  for(const mo of (WSTATE?.monsters||[]))ents.push({y:mo.y,f:()=>{
    const bob=Math.abs(Math.sin(t*6+mo.x)) *5;
    px(mo.x-20,mo.y+12,40,8,'#00000033');
-   ctx.fillStyle='#5fa453';ctx.beginPath();ctx.ellipse(mo.x,mo.y-bob,24,19,0,0,7);ctx.fill();
-   ctx.fillStyle='#86c262';ctx.beginPath();ctx.ellipse(mo.x-6,mo.y-8-bob,13,9,0,0,7);ctx.fill();
+   const warna=mo.jenis==='boss'?'#8a64b8':mo.jenis==='dungeon'?'#4a3d5e':mo.jenis==='pulau'?'#d98a4c':'#5fa453';
+   const skala=mo.jenis==='boss'?1.7:1;
+   ctx.fillStyle=warna;ctx.beginPath();ctx.ellipse(mo.x,mo.y-bob,24*skala,19*skala,0,0,7);ctx.fill();
+   ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(mo.x-6,mo.y-8-bob,13*skala,9*skala,0,0,7);ctx.fill();
    px(mo.x-11,mo.y-4-bob,5,7,'#14121c');px(mo.x+6,mo.y-4-bob,5,7,'#14121c');
    px(mo.x-20,mo.y-34-bob,40,6,'#3b2a2e');px(mo.x-19,mo.y-33-bob,38*Math.max(0,mo.hp/mo.maxhp),4,'#ec5f73');
    ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#3b2a2e';
-   ctx.strokeText('🟢 '+mo.nama,mo.x,mo.y-40-bob);ctx.fillStyle='#fff7e6';ctx.fillText('🟢 '+mo.nama,mo.x,mo.y-40-bob)}});
+   ctx.strokeText((mo.jenis==='boss'?'👑 ':mo.jenis==='dungeon'?'🦇 ':'🟢 ')+mo.nama,mo.x,mo.y-40-bob);ctx.fillStyle='#fff7e6';ctx.fillText((mo.jenis==='boss'?'👑 ':mo.jenis==='dungeon'?'🦇 ':'🟢 ')+mo.nama,mo.x,mo.y-40-bob)}});
  if(me&&started&&me.pekerja)ents.push({y:me.y+4,f:()=>drawChar(me.x-34,me.y+10,'#d98a4c',me.dir,me.moving,t,me.pekerja.nama,'Pekerja',0)});
  if(me&&started)ents.push({y:me.y,f:()=>drawChar(me.x,me.y,me.color,me.dir,me.moving,t,me.name,me.role,me.blessed)});
  ents.sort((a,b)=>a.y-b.y).forEach(e=>e.f());

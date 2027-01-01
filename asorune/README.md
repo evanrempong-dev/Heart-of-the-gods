@@ -1,4 +1,4 @@
-# Asorune — M2 Desa Awal Hidup (online)
+# Asorune — M3 Desa Pemain Hidup (online)
 
 Fantasy real life MMO app. GDD/PRD: `../heart-of-the-gods/GDD-PRD-ASORUNE-v13-MUSIM-TOKO.md`
 Palet warna & rasa UI mengikuti Hearthlight (MIT, © 2026 the Hearthlight authors — lihat `../hearthlight-dupe/LICENSE`); kode Asorune ditulis baru, aset prosedural. Original/dupe Hearthlight tidak disentuh.
@@ -6,7 +6,7 @@ Palet warna & rasa UI mengikuti Hearthlight (MIT, © 2026 the Hearthlight author
 ## Jalan
 ```
 node server.mjs        # http://localhost:8787
-node test.mjs          # tes M1+M2 terisolasi (data temp): 38 PASS
+node test.mjs          # tes M1+M2+M3 terisolasi (data temp): 64 PASS
 ```
 Tanpa dependency. Data: `data/players.json` + `data/world.json` (save atomik).
 Kontrol: WASD/panah/joystick jalan, **E** interaksi, **Q**/tombol Tanda Skill, Enter chat.
@@ -41,17 +41,45 @@ persembahan Altar Dewa → blessed, anti-teleport, save progres.
   tidur gratis. Panel interaksi semua bangunan (penginapan/guild/pasar/klinik/
   lowongan/balai/toko), HUD bersih + mana + sakit + guild.
 
+## M3 yang baru jalan (desa pemain)
+- **Dirikan desa** di lahan timur Desa Awal (150 koin jadi kas awal, nama bebas,
+  2 slot desa di wilayah slice ini). Kamu kepala desa: atur **pajak 0-20%**
+  (di atas 15% warga pindah pergi), bangun **proyek umum** dari kas: sumur,
+  lampu jalan, jalan batu, pos penjaga, pasar tetap, cabang Merchant Guild+gudang.
+- **NPC pindah jadi warga** kalau layanan cukup: punya nama/role/uang/kebutuhan
+  makan, menempati petak tanah, kerja usaha/penjaga, bayar sewa tanah + pajak,
+  belanja makan. Ekonomi berputar server-side (1 siklus = 1 hari ekonomi padat
+  60 detik): pasar desa ekspor hasil warga ke Desa Awal, upah dibayar dari kas/
+  pemain, belanja masuk kas atau **toko pemain**. Tidak ada uang dari nol di
+  dalam desa; inflow hanya bekal warga baru + ekspor.
+- **Tanah warga**: pemain lain beli petak 60 koin (masuk kas), bangun **rumah**
+  80 atau **toko** 50 di jalan pertokoan desa — warga NPC belanja di toko pemain.
+- **Karyawan tetap** dari warga: toko (jual rak ke warga), ladang (panen untukmu),
+  penjaga (keamanan desa naik); upah/siklus kamu tentukan, bisa diberhentikan.
+- **Cabang Merchant Guild**: proyek gudang membuka **asuransi muatan** (premi
+  10% nilai) + **kirim muatan** ikan/panen ke Desa Awal (risiko bandit NPC 25%,
+  asuransi mengganti kerugian).
+- **Naik Kecamatan**: warga 6+, proyek 4+ termasuk pasar & pos, kas 30+ — bukan
+  cuma uang. Terbuka kantor kecamatan, patroli, tabib tetap, kapasitas warga 30.
+  Kabupaten→Negara menyusul wilayah berikutnya.
+- **Harga musiman**: ikan/panen berubah per musim (Dingin mahal, Panas murah),
+  tampil di panel pasar dan dipakai jual + kirim muatan.
+
 ## Bukti
-- `node test.mjs` → **38 PASS, 0 FAIL** (2 akun: guild, quest escrow, order escrow,
-  lowongan antar pemain, rekrut NPC, skill kalahkan 2 slime, mandi/obat, bibit
-  musiman, toko+interior+pelanggan, rumah, anti-teleport, save).
-- Screenshot: `screenshot-m2.png` (panel Adventurer Guild, malam WIB, 61 FPS headless).
+- `node test.mjs` → **64 PASS, 0 FAIL** (M1+M2 tetap lulus + M3: dirikan desa,
+  nama kembar ditolak, proyek dari kas, pajak, warga NPC datang & ekonomi kas
+  terisi, tanah+rumah+toko warga, warga belanja di toko pemain, karyawan tetap
+  digaji, cabang guild+asuransi+kirim muatan, naik Kecamatan, save login ulang).
+- Screenshot: `screenshot-m3.png` (Desa Runia jadi Kecamatan, warga+petak+proyek);
+  `screenshot-m2.png` panel Adventurer Guild malam WIB.
 
 ## Belum / jujur
 - Belum live publik, belum APK. Gate Redmi 13 (FPS/ping/MB-jam 2 akun) butuh
   server publik/APK wrapper — langkah berikut.
-- Panen 45 detik (demo slice; timer tani final dibalance di M3).
+- Panen 45 detik + siklus ekonomi 60 detik (demo slice; balancing final menyusul).
+- Baru 2 slot desa pemain di peta slice; Kabupaten/Kota/Provinsi/Negara, dungeon
+  pertama, 20 elemen penuh, altar per dewa = milestone berikut.
 - Pembagian Khristopher Evan (backend/database/keamanan/frontend) belum audit
   build ini; relay hasil M2 ke mereka sebelum publik.
-- M3: desa pemain + NPC ekonomi, tanah/warga, naik tingkat pemukiman,
-  dungeon pertama, 20 elemen penuh, altar per dewa.
+- Berikutnya M4: dungeon pertama + 20 elemen penuh + altar per dewa, wilayah
+  kedua (Kabupaten), server publik/APK wrapper buat gate Redmi 13.
